@@ -1,0 +1,229 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Selector de color</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Five looks for the same picker (hue, saturation, brightness) inside the Color panel, each one working, over the
+   instrument so the chosen color shows on it. Only the look changes; what it does is the same. */
+:root{--ink:#111113;--muted:#6e6e76;--faint:#a1a1aa;--surface-2:rgba(16,16,20,.05);--surface-3:rgba(16,16,20,.09);
+  --hair:inset 0 0 0 1px rgba(0,0,0,.14);--sans:"Inter",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01"}
+main{max-width:660px;margin:0 auto;padding:36px 16px 72px;display:grid;gap:44px}
+header h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.02em}
+header p{margin:4px 0 0;color:var(--muted);font-size:14px}
+section h2{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
+section > p{margin:2px 0 12px;color:var(--muted);font-size:14px;text-wrap:pretty}
+.n{display:inline-grid;place-items:center;width:22px;height:22px;margin-right:8px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;vertical-align:1px}
+
+.stage{--c:#ad6a33;position:relative;border-radius:22px;background:radial-gradient(130% 100% at 50% 0%,#f8f6f2,#e4e0d8);padding:26px 14px 14px;overflow:hidden}
+.synth{display:block;width:84%;height:auto;margin:0 auto -34px;filter:drop-shadow(0 14px 18px rgba(40,30,20,.18))}
+.synth .case{fill:var(--c)}
+.pop{position:relative;padding:20px;border-radius:24px;display:flex;flex-direction:column;gap:14px;background:rgba(255,255,255,.52);
+  backdrop-filter:blur(32px) saturate(1.7);-webkit-backdrop-filter:blur(32px) saturate(1.7);box-shadow:0 10px 30px rgba(16,16,20,.10),0 1px 3px rgba(16,16,20,.08)}
+.head{display:flex;align-items:center;gap:12px}
+.pop-title{margin:0;flex:1;font-size:15px;font-weight:600;letter-spacing:-.01em}
+.pop-title b{font-weight:500;font-size:14px;letter-spacing:0;color:var(--muted);margin-left:8px}
+.back{flex:none;width:32px;height:32px;display:grid;place-items:center;border:none;border-radius:10px;background:transparent;color:var(--ink)}
+.back svg{width:16px;height:16px}
+[data-drag]{touch-action:none;cursor:pointer;position:relative}
+.thumb{position:absolute;pointer-events:none;border-radius:50%;background:var(--c)}
+
+/* 1 · Serigrafía: the picker printed on a piece of the instrument's black panel, white screen-printed type and scales,
+   the chosen color lit in a pilot lamp */
+.v1 .plate{background:#18191b;border-radius:14px;padding:14px 16px 12px;color:#ebe7de;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 1px 2px rgba(0,0,0,.2)}
+.v1 .row{display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase}
+.v1 .lamp{width:14px;height:14px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px #2b2c30,0 0 14px 2px var(--c)}
+.v1 .field{height:150px;margin:10px 0 6px;border-radius:3px;box-shadow:0 0 0 1px rgba(235,231,222,.35)}
+.v1 .scale{display:flex;justify-content:space-between;font-size:9px;font-weight:600;color:#bdb8ae;font-variant-numeric:tabular-nums}
+.v1 .scale span{position:relative;width:0;display:flex;justify-content:center;padding-top:6px}
+.v1 .scale span::before{content:"";position:absolute;top:0;width:1px;height:4px;background:#bdb8ae}
+.v1 .hue{height:12px;margin:14px 0 6px;border-radius:2px;box-shadow:0 0 0 1px rgba(235,231,222,.35)}
+.v1 .thumb{width:16px;height:16px;margin:-8px 0 0 -8px;box-shadow:0 0 0 2px #ebe7de,0 0 0 3px #18191b}
+.v1 .hue .thumb{top:50%}
+
+/* 2 · Muestrario: no gradients, steps. The field is a grid of paint chips at the chosen hue (more saturated to the right,
+   darker downward) and the hue is a row of 24 chips */
+.v2 .chips{display:grid;grid-template-columns:repeat(10,1fr);gap:6px}
+.v2 .hues{display:grid;grid-template-columns:repeat(24,1fr);gap:3px}
+.v2 button{aspect-ratio:1;border:none;padding:0;border-radius:9px;cursor:pointer;box-shadow:var(--hair);transition:transform .12s}
+.v2 .hues button{aspect-ratio:.5;border-radius:5px}
+.v2 button:hover{transform:scale(1.08)}
+.v2 button[aria-pressed="true"]{box-shadow:var(--hair),0 0 0 2px #fff,0 0 0 3.5px var(--ink);position:relative;z-index:1}
+
+/* 3 · Dial: everything a circle, like the palette. A ring of 24 hues around the chosen color; beside it, a matrix of
+   dots for saturation (across) and brightness (down) */
+.v3 .wrap{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:center}
+.v3 .dial{position:relative;width:212px;height:212px}
+.v3 .dial button{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border:none;padding:0;border-radius:50%;cursor:pointer;box-shadow:var(--hair);transition:transform .12s}
+.v3 .dial button[aria-pressed="true"]{transform:scale(1.35);box-shadow:var(--hair),0 0 0 2px #fff,0 0 0 3px var(--ink)}
+.v3 .core{position:absolute;inset:50px;border-radius:50%;background:var(--c);box-shadow:var(--hair),0 0 0 4px #fff,0 0 0 5.5px var(--ink)}
+.v3 .dots{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;justify-items:center}
+.v3 .dots button{width:100%;max-width:34px;aspect-ratio:1;border:none;padding:0;border-radius:50%;cursor:pointer;box-shadow:var(--hair);transition:transform .12s}
+.v3 .dots button:hover,.v3 .dial button:hover{transform:scale(1.15)}
+.v3 .dots button[aria-pressed="true"]{box-shadow:var(--hair),0 0 0 2px #fff,0 0 0 3.5px var(--ink)}
+
+/* 4 · Carta: a paint-chip card with the color and its numbers beside the controls, like a page of a color catalog */
+.v4 .wrap{display:grid;grid-template-columns:148px 1fr;gap:16px}
+.v4 .card{border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.08),0 6px 18px rgba(0,0,0,.08);display:flex;flex-direction:column}
+.v4 .card i{display:block;flex:1;min-height:120px;background:var(--c)}
+.v4 .card div{padding:10px 12px 12px}
+.v4 .card b{display:block;font-size:13px;font-weight:600;letter-spacing:-.01em}
+.v4 .card small{display:block;margin-top:2px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.v4 .ctl{display:grid;gap:10px;grid-template-rows:1fr auto}
+.v4 .field{min-height:150px;border-radius:14px;box-shadow:var(--hair)}
+.v4 .hue{height:38px;border-radius:12px;box-shadow:var(--hair)}
+.v4 .thumb{width:22px;height:22px;margin:-11px 0 0 -11px;box-shadow:0 0 0 3px #fff,0 1px 6px rgba(0,0,0,.35)}
+.v4 .hue .thumb{top:50%;width:6px;height:26px;margin:-13px 0 0 -3px;border-radius:3px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.25),0 1px 4px rgba(0,0,0,.3)}
+
+/* 5 · Grano: the same field and hue, very round and with film grain on them, so they read as printed paper rather
+   than a screen gradient; the handle is the palette's own marked circle */
+.v5 .field{height:176px;border-radius:22px;box-shadow:var(--hair)}
+.v5 .hue{height:38px;border-radius:999px;box-shadow:var(--hair)}
+.v5 .field::after,.v5 .hue::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;mix-blend-mode:overlay;opacity:.55;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.v5 .thumb{z-index:1;width:34px;height:34px;margin:-17px 0 0 -17px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14),0 0 0 3px #fff,0 0 0 4.5px var(--ink),0 4px 10px rgba(0,0,0,.2)}
+.v5 .hue .thumb{top:50%;width:28px;height:28px;margin:-14px 0 0 -14px}
+@media (max-width:560px){
+  .v3 .wrap,.v4 .wrap{grid-template-columns:1fr}
+  .v3 .dial{margin:0 auto}
+  .v4 .card{flex-direction:row}.v4 .card i{min-height:0;width:72px;flex:none}
+}
+</style></head><body><main>
+<header>
+  <h1>Selector de color</h1>
+  <p>Cinco formas de dibujar el mismo selector (tono, saturación y luz) dentro del panel Color. Todas funcionan: arrastrá o tocá.</p>
+</header>
+<section><h2><span class="n">1</span>Serigrafía</h2><p>Impreso sobre un pedazo del panel negro del sinte: letras y escalas blancas, y el color encendido en una luz piloto.</p><div class="demo" data-v="1"></div></section>
+<section><h2><span class="n">2</span>Muestrario</h2><p>Sin degradés: pastillas como en una carta de pintura. Se elige tocando, no arrastrando.</p><div class="demo" data-v="2"></div></section>
+<section><h2><span class="n">3</span>Dial</h2><p>Todo en círculos, como la paleta: un anillo de 24 tonos alrededor del color elegido y una matriz de puntos al lado.</p><div class="demo" data-v="3"></div></section>
+<section><h2><span class="n">4</span>Carta</h2><p>Una muestra de pintura con el color y sus números al lado de los controles, como una hoja de catálogo.</p><div class="demo" data-v="4"></div></section>
+<section><h2><span class="n">5</span>Grano</h2><p>El campo y la barra muy redondeados y con grano de papel; la manija es el mismo círculo marcado de la paleta.</p><div class="demo" data-v="5"></div></section>
+
+<template id="tpl">
+  <div class="stage">
+    <svg class="synth" viewBox="0 0 400 168" aria-hidden="true">
+      <rect class="case" x="36" y="4" width="328" height="10" rx="3"/>
+      <rect x="40" y="12" width="320" height="64" rx="2" fill="#1c1d20"/>
+      <g fill="#e9e6df"><circle cx="70" cy="34" r="5"/><circle cx="92" cy="34" r="5"/><circle cx="114" cy="34" r="5"/><circle cx="150" cy="34" r="5"/><circle cx="172" cy="34" r="5"/><circle cx="208" cy="34" r="5"/><circle cx="230" cy="34" r="5"/><circle cx="252" cy="34" r="5"/><circle cx="290" cy="34" r="5"/><circle cx="330" cy="34" r="5"/><circle cx="70" cy="58" r="5"/><circle cx="92" cy="58" r="5"/><circle cx="150" cy="58" r="5"/><circle cx="172" cy="58" r="5"/><circle cx="208" cy="58" r="5"/><circle cx="252" cy="58" r="5"/><circle cx="290" cy="58" r="5"/><circle cx="330" cy="58" r="5"/></g>
+      <rect x="128" y="27" width="8" height="14" rx="1.5" fill="#ee7a33"/><rect x="128" y="51" width="8" height="14" rx="1.5" fill="#86bccb"/>
+      <rect class="case" x="16" y="70" width="26" height="90" rx="6"/><rect class="case" x="358" y="70" width="26" height="90" rx="6"/>
+      <rect class="case" x="16" y="128" width="368" height="34" rx="6"/><rect x="16" y="146" width="368" height="16" rx="6" fill="#000" opacity=".14"/>
+      <rect x="84" y="88" width="270" height="42" fill="#f1ece0"/>
+      <g stroke="#cfc8b8"><path d="M96 88v42M108 88v42M120 88v42M132 88v42M144 88v42M156 88v42M168 88v42M180 88v42M192 88v42M204 88v42M216 88v42M228 88v42M240 88v42M252 88v42M264 88v42M276 88v42M288 88v42M300 88v42M312 88v42M324 88v42M336 88v42M348 88v42"/></g>
+      <g fill="#161616"><rect x="92" y="88" width="7" height="25"/><rect x="104" y="88" width="7" height="25"/><rect x="128" y="88" width="7" height="25"/><rect x="140" y="88" width="7" height="25"/><rect x="152" y="88" width="7" height="25"/><rect x="176" y="88" width="7" height="25"/><rect x="188" y="88" width="7" height="25"/><rect x="212" y="88" width="7" height="25"/><rect x="224" y="88" width="7" height="25"/><rect x="236" y="88" width="7" height="25"/><rect x="260" y="88" width="7" height="25"/><rect x="272" y="88" width="7" height="25"/><rect x="296" y="88" width="7" height="25"/><rect x="308" y="88" width="7" height="25"/><rect x="320" y="88" width="7" height="25"/><rect x="344" y="88" width="7" height="25"/></g>
+      <rect x="42" y="92" width="34" height="30" rx="3" fill="#1c1d20"/><circle cx="52" cy="107" r="4" fill="#e9e6df"/><circle cx="66" cy="107" r="4" fill="#e9e6df"/>
+    </svg>
+    <div class="pop">
+      <div class="head"><p class="pop-title">Color<b>Toda la carcasa</b></p>
+        <span class="back" aria-hidden="true"><svg viewBox="0 0 16 16" fill="currentColor"><circle cx="4" cy="4" r="2.2"/><circle cx="12" cy="4" r="2.2"/><circle cx="4" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/></svg></span></div>
+      <div class="body"></div>
+    </div>
+  </div>
+</template>
+
+<script>
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+// one color model for all five: hue 0–360, saturation and brightness 0–1
+function hex(h, s, v){
+  const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return '#' + [f(5), f(3), f(1)].map(x => Math.round(clamp(x, 0, 1) * 255).toString(16).padStart(2, '0')).join('');
+}
+const pure = h => hex(h, 1, 1);
+const HUES = 'linear-gradient(90deg,' + [0,30,60,90,120,150,180,210,240,270,300,330,360].map(pure).join(',') + ')';
+const fieldBg = h => `linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,${pure(h)})`;
+// drag or tap on an element; the callback gets the point as 0–1 across and down
+function drag(el, cb){
+  const at = e => { const r = el.getBoundingClientRect(); cb(clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1)); };
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); at(e); });
+  el.addEventListener('pointermove', e => { if (el.hasPointerCapture(e.pointerId)) at(e); });
+}
+const NAMES = [[15,'Rojo'],[40,'Naranja'],[65,'Mostaza'],[90,'Lima'],[150,'Verde'],[190,'Turquesa'],[215,'Celeste'],[255,'Azul'],[290,'Violeta'],[330,'Fucsia'],[360,'Rojo']];
+
+const VIEWS = {
+  1: (b, st, set) => {
+    b.className = 'body v1';
+    b.innerHTML = `<div class="plate"><div class="row"><span>Saturación · Luz</span><i class="lamp"></i></div>
+      <div class="field" data-drag><i class="thumb"></i></div>
+      <div class="scale">${[...Array(11)].map((_, i) => `<span>${i}</span>`).join('')}</div>
+      <div class="hue" data-drag style="background:${HUES}"><i class="thumb"></i></div>
+      <div class="row"><span>Tono</span><span>Color propio</span></div></div>`;
+    const [field, hue] = b.querySelectorAll('[data-drag]');
+    drag(field, (x, y) => set({s:x, v:1 - y})); drag(hue, x => set({h:x * 360}));
+    return () => { field.style.background = fieldBg(st.h);
+      Object.assign(field.firstChild.style, {left:st.s * 100 + '%', top:(1 - st.v) * 100 + '%'});
+      hue.firstChild.style.left = st.h / 3.6 + '%'; hue.firstChild.style.background = pure(st.h); };
+  },
+  2: (b, st, set) => {
+    b.className = 'body v2';
+    b.innerHTML = '<div class="chips"></div><div class="hues"></div>';
+    const chips = b.querySelector('.chips'), hues = b.querySelector('.hues'), S = 10, V = 5;
+    for (let r = 0; r < V; r++) for (let c = 0; c < S; c++){
+      const x = document.createElement('button'); x.dataset.s = (c + 1) / S; x.dataset.v = 1 - r * .18;
+      x.onclick = () => set({s:+x.dataset.s, v:+x.dataset.v}); chips.append(x);
+    }
+    for (let i = 0; i < 24; i++){ const x = document.createElement('button'); x.dataset.h = i * 15; x.style.background = pure(i * 15); x.onclick = () => set({h:i * 15}); hues.append(x); }
+    return () => {
+      chips.querySelectorAll('button').forEach(x => { x.style.background = hex(st.h, +x.dataset.s, +x.dataset.v);
+        x.setAttribute('aria-pressed', String(Math.abs(x.dataset.s - st.s) < .01 && Math.abs(x.dataset.v - st.v) < .01)); });
+      hues.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.h === st.h)));
+    };
+  },
+  3: (b, st, set) => {
+    b.className = 'body v3';
+    b.innerHTML = '<div class="wrap"><div class="dial"><i class="core"></i></div><div class="dots"></div></div>';
+    const dial = b.querySelector('.dial'), dots = b.querySelector('.dots');
+    for (let i = 0; i < 24; i++){
+      const x = document.createElement('button'), a = i * 15 * Math.PI / 180;
+      x.dataset.h = i * 15; x.style.background = pure(i * 15);
+      x.style.left = 106 + 94 * Math.sin(a) + 'px'; x.style.top = 106 - 94 * Math.cos(a) + 'px';
+      x.onclick = () => set({h:i * 15}); dial.append(x);
+    }
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++){
+      const x = document.createElement('button'); x.dataset.s = (c + 1) / 6; x.dataset.v = 1 - r * .15;
+      x.onclick = () => set({s:+x.dataset.s, v:+x.dataset.v}); dots.append(x);
+    }
+    return () => {
+      dial.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.h === st.h)));
+      dots.querySelectorAll('button').forEach(x => { x.style.background = hex(st.h, +x.dataset.s, +x.dataset.v);
+        x.setAttribute('aria-pressed', String(Math.abs(x.dataset.s - st.s) < .01 && Math.abs(x.dataset.v - st.v) < .01)); });
+    };
+  },
+  4: (b, st, set) => {
+    b.className = 'body v4';
+    b.innerHTML = `<div class="wrap"><div class="card"><i></i><div><b></b><small></small></div></div>
+      <div class="ctl"><div class="field" data-drag><i class="thumb"></i></div><div class="hue" data-drag style="background:${HUES}"><i class="thumb"></i></div></div></div>`;
+    const [field, hue] = b.querySelectorAll('[data-drag]'), name = b.querySelector('.card b'), nums = b.querySelector('.card small');
+    drag(field, (x, y) => set({s:x, v:1 - y})); drag(hue, x => set({h:x * 360}));
+    return () => { field.style.background = fieldBg(st.h);
+      Object.assign(field.firstChild.style, {left:st.s * 100 + '%', top:(1 - st.v) * 100 + '%'});
+      hue.firstChild.style.left = st.h / 3.6 + '%';
+      const base = st.s < .12 ? (st.v > .85 ? 'Blanco' : st.v < .2 ? 'Negro' : 'Gris') : st.h >= 15 && st.h < 50 && st.v < .75 ? 'Marrón' : NAMES.find(([h]) => st.h < h)[1];
+      name.textContent = base + (st.s >= .12 && st.v < .45 ? ' oscuro' : st.s >= .12 && st.s < .45 ? ' apagado' : '');
+      nums.textContent = `T ${Math.round(st.h)} · S ${Math.round(st.s * 100)} · L ${Math.round(st.v * 100)}`; };
+  },
+  5: (b, st, set) => {
+    b.className = 'body v5';
+    b.innerHTML = `<div class="field" data-drag><i class="thumb"></i></div><div class="hue" data-drag style="background:${HUES}"><i class="thumb"></i></div>`;
+    const [field, hue] = b.querySelectorAll('[data-drag]');
+    drag(field, (x, y) => set({s:x, v:1 - y})); drag(hue, x => set({h:x * 360}));
+    // the round ends keep the handle inside: it travels between the two half-circles
+    return () => { field.style.background = fieldBg(st.h);
+      Object.assign(field.firstChild.style, {left:`calc(17px + ${st.s} * (100% - 34px))`, top:`calc(17px + ${1 - st.v} * (100% - 34px))`});
+      hue.firstChild.style.left = `calc(19px + ${st.h / 360} * (100% - 38px))`; hue.firstChild.style.background = pure(st.h); };
+  },
+};
+
+for (const demo of document.querySelectorAll('.demo')){
+  demo.append(document.getElementById('tpl').content.cloneNode(true));
+  const stage = demo.querySelector('.stage'), body = demo.querySelector('.body');
+  // the walnut of the original, snapped to the steps of the chip and dot versions
+  const st = {h:30, s:.7, v:.64};
+  if (demo.dataset.v === '3') Object.assign(st, {s:4 / 6, v:.7});
+  let draw;
+  const set = p => { Object.assign(st, p); stage.style.setProperty('--c', hex(st.h, st.s, st.v)); draw(); };
+  draw = VIEWS[demo.dataset.v](body, st, set);
+  set({});
+}
+</script>
+</main></body></html>

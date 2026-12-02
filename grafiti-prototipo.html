@@ -1,0 +1,952 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Grafiti · prototipo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+/* 2D prototype of the "Grafiti" texture: a generator, not a stamp. The person writes a word and every control
+   (letter style, tool, gesture, palette, paint load, wall history, extras, composition, surface) rebuilds the piece. */
+:root{
+  --bg:#ffffff; --surface:#ffffff; --surface-2:#f4f4f6; --surface-3:#ebebee; --ink:#111113; --muted:#6e6e76; --faint:#a1a1aa; --line:#ececf0;
+  --accent:#2563eb; --stage:#f2f2f4;
+  --sans:"Inter",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  --float:0 10px 30px rgba(16,16,20,.10),0 1px 3px rgba(16,16,20,.08);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0c0c0d; --surface:#0c0c0d; --surface-2:#18181b; --surface-3:#232327; --ink:#f4f4f5; --muted:#9a9aa3; --faint:#62626b; --line:#26262b;
+  --accent:#6b9bff; --stage:#121214; --float:0 10px 30px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.06); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c0c0d; --surface:#0c0c0d; --surface-2:#18181b; --surface-3:#232327; --ink:#f4f4f5; --muted:#9a9aa3; --faint:#62626b; --line:#26262b;
+  --accent:#6b9bff; --stage:#121214; --float:0 10px 30px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.06); color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.app{display:grid;grid-template-columns:minmax(0,1fr) 360px;height:100vh;height:100dvh}
+.stage{background:var(--stage);display:flex;flex-direction:column;justify-content:center;gap:16px;padding:28px;min-width:0;overflow:hidden}
+.stage-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.stage-head h1{margin:0;font-size:15px;font-weight:600;letter-spacing:-.01em}
+.stage-head p{margin:0;font-size:13px;color:var(--muted)}
+.wall{position:relative;width:100%;max-height:calc(100% - 110px);aspect-ratio:1400/800;margin:0 auto}
+.wall canvas{display:block;width:100%;height:100%;border-radius:14px;box-shadow:var(--float);background:#2b2d30}
+.busy{position:absolute;right:12px;top:10px;font-size:12px;color:#fff;opacity:0;transition:opacity .2s;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.busy.on{opacity:.8}
+.presets{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.chip{border:none;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);border-radius:999px;padding:7px 14px;font-size:13px;cursor:pointer;transition:background .15s,box-shadow .15s}
+.chip:hover{background:var(--surface-2)}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--surface);box-shadow:none}
+
+aside{border-left:1px solid var(--line);overflow-y:auto;padding:22px 22px 28px;display:flex;flex-direction:column;gap:20px;background:var(--surface)}
+.group{display:flex;flex-direction:column;gap:8px}
+.label{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-weight:500;color:var(--muted);letter-spacing:.01em}
+.label b{font-weight:500;color:var(--ink)}
+.desc{margin:0;font-size:12px;color:var(--faint);min-height:18px}
+.text-in{width:100%;height:42px;border-radius:12px;border:none;background:var(--surface-2);padding:0 14px;font-size:18px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.seg{display:grid;gap:6px}
+.seg.c5{grid-template-columns:repeat(3,1fr)}
+.seg.c2{grid-template-columns:repeat(2,1fr)}
+.seg button{border:none;background:var(--surface-2);border-radius:10px;padding:8px 6px;font-size:13px;cursor:pointer;transition:background .15s,color .15s,opacity .15s}
+.seg button:hover:not(:disabled){background:var(--surface-3)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--surface);font-weight:500}
+.seg button:disabled{opacity:.32;cursor:not-allowed}
+.range{display:flex;flex-direction:column;gap:2px}
+.range input{width:100%;accent-color:var(--ink)}
+.ends{display:flex;justify-content:space-between;font-size:11.5px;color:var(--faint)}
+.pals{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pals button{border:none;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.pals i{display:block;width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14);transition:box-shadow .15s,transform .15s}
+.pals button:hover i{transform:scale(1.06)}
+.pals button[aria-pressed="true"]{color:var(--ink);font-weight:500}
+.pals button[aria-pressed="true"] i{box-shadow:inset 0 0 0 1px rgba(0,0,0,.14),0 0 0 2px var(--surface),0 0 0 3.5px var(--ink)}
+.pals button:disabled{opacity:.32;cursor:not-allowed}
+.mono{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+.mono input{width:28px;height:28px;border:none;border-radius:50%;padding:0;background:none;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:none;background:var(--surface-2);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--ink);color:var(--surface);font-weight:500}
+.chips button:disabled{opacity:.32;cursor:not-allowed}
+.notes{margin:0;padding:12px 14px;border-radius:12px;background:var(--surface-2);font-size:12.5px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.notes:empty{display:none}
+.actions{display:flex;gap:8px}
+.btn{flex:1;height:40px;border:none;border-radius:999px;cursor:pointer;font-size:14px;font-weight:500;background:var(--surface-2)}
+.btn.primary{background:var(--ink);color:var(--surface)}
+.btn:hover{filter:brightness(.96)}
+
+@media (max-width:900px){
+  .app{grid-template-columns:1fr;height:auto}
+  .stage{padding:16px;height:auto}
+  .wall{max-height:none}
+  aside{border-left:none;border-top:1px solid var(--line);padding:18px 16px 28px}
+}
+</style>
+</head>
+<body>
+<main class="app">
+  <section class="stage">
+    <div class="stage-head">
+      <h1>Grafiti · prototipo 2D</h1>
+      <p>Una cara lateral del instrumento, vista de frente</p>
+    </div>
+    <div class="wall"><canvas id="wall" width="1400" height="800" aria-label="Vista previa del grafiti"></canvas><span class="busy" id="busy">pintando…</span></div>
+    <div class="presets" id="presets"></div>
+  </section>
+
+  <aside>
+    <div class="group">
+      <label class="label" for="text">Texto</label>
+      <input class="text-in" id="text" maxlength="10" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="group">
+      <div class="label">Forma <b id="styleName"></b></div>
+      <div class="seg c5" id="styles"></div>
+      <p class="desc" id="styleDesc"></p>
+    </div>
+    <div class="group">
+      <div class="label">Trazo <b id="toolName"></b></div>
+      <div class="seg c5" id="tools"></div>
+      <p class="desc" id="toolDesc"></p>
+    </div>
+    <div class="group range">
+      <label class="label" for="gesto">Gesto</label>
+      <input type="range" id="gesto" min="0" max="100">
+      <div class="ends"><span>Controlado</span><span>Salvaje</span></div>
+    </div>
+    <div class="group">
+      <div class="label">Paleta <b id="palName"></b></div>
+      <div class="pals" id="pals"></div>
+      <label class="mono" id="monoWrap"><input type="color" id="mono"> Color del monocromo</label>
+    </div>
+    <div class="group range">
+      <label class="label" for="carga">Carga de pintura</label>
+      <input type="range" id="carga" min="0" max="100">
+      <div class="ends"><span>Seca</span><span>Chorreada</span></div>
+    </div>
+    <div class="group range">
+      <label class="label" for="historia">Historia del muro</label>
+      <input type="range" id="historia" min="0" max="100">
+      <div class="ends"><span>Pieza fresca</span><span>Pared con capas</span></div>
+    </div>
+    <div class="group">
+      <div class="label">Adornos</div>
+      <div class="chips" id="ador"></div>
+    </div>
+    <div class="group">
+      <div class="label">Composición</div>
+      <div class="seg c2" id="comp"></div>
+    </div>
+    <div class="group">
+      <div class="label">Superficie</div>
+      <div class="seg c5" id="surf"></div>
+    </div>
+    <p class="notes" id="notes" role="status"></p>
+    <div class="actions">
+      <button class="btn primary" id="reseed" type="button">Otra versión</button>
+      <button class="btn" id="save" type="button">Descargar PNG</button>
+    </div>
+  </aside>
+</main>
+
+<script>
+'use strict';
+
+/* ================= catalog ================= */
+const STYLES = [
+  {k:'tag', n:'Tag', d:'Firma rápida de un solo trazo, inclinada y nerviosa.'},
+  {k:'throw', n:'Throw-up', d:'Letras burbuja infladas, relleno rápido y contorno grueso.'},
+  {k:'wild', n:'Wildstyle', d:'Letras entrelazadas, con flechas, barras y cortes. Casi ilegible a propósito.'},
+  {k:'block', n:'Blockbuster', d:'Bloques rectos y enormes, legibles, con volumen 3D.'},
+  {k:'paste', n:'Paste-up', d:'Afiche impreso pegado con engrudo: arrugado, roto y con una punta despegada.'}
+];
+const TOOLS = [
+  {k:'aerosol', n:'Aerosol', d:'Bordes suaves, niebla de pintura y chorreadas donde se carga.'},
+  {k:'squeezer', n:'Squeezer', d:'Marcador de tinta líquida: trazo translúcido y muchas chorreadas finas.'},
+  {k:'chisel', n:'Biselado', d:'Marcador de punta biselada: línea caligráfica, fina en un sentido y gruesa en el otro.'},
+  {k:'extintor', n:'Extintor', d:'Trazo gigante y salpicado, con chorreadas largas.'},
+  {k:'rayado', n:'Rayado', d:'Sin pintura: la marca se raspa y aparece el material de abajo.'}
+];
+// what each tool can physically do
+const ALLOWED = {aerosol:['tag','throw','wild','block','paste'], squeezer:['tag','throw','wild','block','paste'], chisel:['tag','throw','wild','block','paste'], extintor:['tag','throw'], rayado:['tag']};
+const PALETTES = [
+  {k:'cromo', n:'Cromo y negro'}, {k:'mono', n:'Monocromo'}, {k:'vibrante', n:'Vibrante'}, {k:'fluor', n:'Flúor'}
+];
+const ADORNOS = [{k:'flechas', n:'Flechas'}, {k:'corona', n:'Corona'}, {k:'estrellas', n:'Brillos'}, {k:'subrayado', n:'Subrayado'}, {k:'halo', n:'Halo'}];
+const COMPS = [{k:'pieza', n:'Pieza única'}, {k:'bombardeo', n:'Bombardeo'}];
+const SURFACES = [
+  {k:'anodizado', n:'Anodizado', avg:'#464a4f', reveal:'#dfe2e6'},
+  {k:'nogal', n:'Nogal', avg:'#6b4329', reveal:'#ecd0a6'},
+  {k:'cromo', n:'Cromo', avg:'#a7acb2', reveal:'#6c7178'},
+  {k:'acrilico', n:'Acrílico humo', avg:'#1d2025', reveal:'#eef4f7'},
+  {k:'corten', n:'Corten', avg:'#8a4520', reveal:'#c3c7cc'}
+];
+const PRESETS = [
+  {n:'Tren plateado', s:{style:'throw', tool:'aerosol', gesto:.45, pal:'cromo', carga:.55, historia:.15, ador:{estrellas:true}, comp:'pieza', surface:'anodizado'}},
+  {n:'Muro con historia', s:{style:'wild', tool:'aerosol', gesto:.6, pal:'vibrante', carga:.45, historia:.85, ador:{flechas:true, halo:true, estrellas:true}, comp:'pieza', surface:'corten'}},
+  {n:'Squeezer', s:{style:'tag', tool:'squeezer', gesto:.85, pal:'mono', mono:'#121212', carga:.9, historia:.3, ador:{subrayado:true, corona:true}, comp:'bombardeo', surface:'cromo'}},
+  {n:'Rayado', s:{style:'tag', tool:'rayado', gesto:.7, pal:'cromo', carga:0, historia:0, ador:{subrayado:true}, comp:'bombardeo', surface:'acrilico'}},
+  {n:'Afiche', s:{style:'paste', tool:'aerosol', gesto:.35, pal:'vibrante', carga:.4, historia:.55, ador:{}, comp:'pieza', surface:'nogal'}}
+];
+
+const state = {text:'TALLER', style:'throw', tool:'aerosol', gesto:.45, pal:'cromo', mono:'#ff4d2e', carga:.55, historia:.15,
+  ador:{flechas:false, corona:false, estrellas:true, subrayado:false, halo:false}, comp:'pieza', surface:'anodizado', seed:7};
+
+/* ================= helpers ================= */
+const W = 1400, H = 800;
+const mk = (w = W, h = H) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const lerp = (a, b, t) => a + (b - a)*t;
+const lr = (range, g) => lerp(range[0], range[1], g);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rgb = h => [1,3,5].map(i => parseInt(h.slice(i, i+2), 16));
+const hex = (r, g, b) => '#' + [r,g,b].map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
+const mix = (a, b, t) => { const A = rgb(a), B = rgb(b); return hex(...A.map((v, i) => v + (B[i] - v)*t)); };
+const shade = (c, t) => mix(c, '#000000', t), tint = (c, t) => mix(c, '#ffffff', t);
+const rgba = (c, a) => { const [r,g,b] = rgb(c); return `rgba(${r},${g},${b},${a})`; };
+function rng(seed){ let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; }; }
+const pick = (r, arr) => arr[Math.floor(r()*arr.length)];
+function hash(x, y, s){ let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0)/4294967296; }
+function vnoise(x, y, s){
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf*xf*(3 - 2*xf), v = yf*yf*(3 - 2*yf);
+  const a = hash(xi, yi, s), b = hash(xi+1, yi, s), c = hash(xi, yi+1, s), d = hash(xi+1, yi+1, s);
+  return a + (b - a)*u + (c - a)*v + (a - b - c + d)*u*v;
+}
+function fbm(x, y, s, o = 4){ let t = 0, amp = .5, f = 1, n = 0; for (let i = 0; i < o; i++){ t += amp*vnoise(x*f, y*f, s + i*17); n += amp; amp *= .5; f *= 2; } return t/n; }
+
+const FILTER_OK = (() => { const c = mk(1, 1).getContext('2d'); if (typeof c.filter !== 'string') return false; c.filter = 'blur(2px)'; return c.filter === 'blur(2px)'; })();
+const SM = mk(8, 8);
+// draw a full-size canvas blurred (canvas filter, or a downscale/upscale fallback where filters are missing)
+function blurDraw(ctx, src, px, alpha = 1){
+  ctx.save(); ctx.globalAlpha = alpha;
+  if (px <= .05) ctx.drawImage(src, 0, 0);
+  else if (FILTER_OK){ ctx.filter = `blur(${px}px)`; ctx.drawImage(src, 0, 0); }
+  else { const f = Math.max(1, px/1.4), tw = Math.ceil(W/f), th = Math.ceil(H/f); SM.width = tw; SM.height = th; SM.getContext('2d').drawImage(src, 0, 0, tw, th); ctx.drawImage(SM, 0, 0, W, H); }
+  ctx.restore();
+}
+
+/* ================= letter skeletons =================
+   Single-stroke letters on a grid 10 tall (0 top, 10 baseline). "x,y!" is a corner, "x,y" a smooth point, "Z" closes the stroke.
+   Every style is built from the same skeleton: traced thin it is a tag, inflated a throw-up, squared a blockbuster. */
+const GLYPHS = {
+  A:['0,10! 3,0! 6,10!','1.3,6.2! 4.7,6.2!'],
+  B:['0,10! 0,0! 3.2,0 4.7,1.1 4.8,3.4 3.3,4.8 0,4.8!','0,4.8! 3.6,4.8 5.2,6.1 5.3,8.6 3.7,10 0,10!'],
+  C:['5.6,1.6 4.1,0.2 2.4,0.2 0.7,1.7 0,5 0.7,8.3 2.4,9.8 4.1,9.8 5.6,8.4'],
+  D:['0,0! 0,10! 2.6,10 4.8,8.4 5.6,5 4.8,1.6 2.6,0 0,0!'],
+  E:['5.4,0! 0,0! 0,10! 5.4,10!','0,5! 4.2,5!'],
+  F:['5.4,0! 0,0! 0,10!','0,5! 4.2,5!'],
+  G:['5.6,1.7 4.1,0.2 2.4,0.2 0.7,1.7 0,5 0.7,8.3 2.4,9.8 4.2,9.8 5.6,8.3 5.8,5.6! 3.4,5.6!'],
+  H:['0,0! 0,10!','5.6,0! 5.6,10!','0,5! 5.6,5!'],
+  I:['1,0! 1,10!'],
+  J:['4.6,0! 4.6,7.2 3.9,9.4 2.3,10 0.7,9.3 0,7.6'],
+  K:['0,0! 0,10!','5.4,0! 0,6.2!','1.9,4.2! 5.6,10!'],
+  L:['0,0! 0,10! 5.2,10!'],
+  M:['0,10! 0.4,0! 3.3,7! 6.2,0! 6.6,10!'],
+  N:['0,10! 0,0! 5.6,10! 5.6,0!'],
+  O:['3,0 5.2,1.3 6,5 5.2,8.7 3,10 0.8,8.7 0,5 0.8,1.3 Z'],
+  P:['0,10! 0,0! 3.3,0 4.9,1.3 5,3.8 3.4,5.4 0,5.4!'],
+  Q:['3,0 5.2,1.3 6,5 5.2,8.7 3,10 0.8,8.7 0,5 0.8,1.3 Z','3.6,7! 6.2,10.6!'],
+  R:['0,10! 0,0! 3.3,0 4.9,1.3 5,3.8 3.4,5.4 0,5.4!','2.6,5.4! 5.6,10!'],
+  S:['5.4,1.5 3.7,0.1 1.6,0.2 0.3,1.8 0.8,3.8 3,5 5,6.2 5.5,8.2 4.2,9.8 2,9.9 0,8.5'],
+  T:['0,0! 6,0!','3,0! 3,10!'],
+  U:['0,0! 0,6.8 0.8,9.2 2.8,10 4.8,9.2 5.6,6.8 5.6,0!'],
+  V:['0,0! 3,10! 6,0!'],
+  W:['0,0! 1.8,10! 3.6,3! 5.4,10! 7.2,0!'],
+  X:['0,0! 5.6,10!','5.6,0! 0,10!'],
+  Y:['0,0! 3,5!','6,0! 3,5! 3,10!'],
+  Z:['0,0! 5.6,0! 0,10! 5.6,10!'],
+  0:['2.6,0 4.6,1.3 5.2,5 4.6,8.7 2.6,10 0.6,8.7 0,5 0.6,1.3 Z'],
+  1:['0.6,2.2! 2.6,0! 2.6,10!'],
+  2:['0.3,2 1.6,0.3 3.6,0.1 5,1.4 4.8,3.6 0,10! 5.4,10!'],
+  3:['0.3,1.2 2.2,0 4.3,0.5 4.9,2.4 3.8,4.2 2.2,4.8!','2.2,4.8! 4.2,5.4 5.2,7.4 4.4,9.4 2.4,10 0.2,8.8'],
+  4:['4,10! 4,0! 0,7! 5.6,7!'],
+  5:['5,0! 0.8,0! 0.4,4.6! 2.6,4 4.4,4.6 5.4,6.6 5,8.8 3,10 1,9.8 0,8.8'],
+  6:['4.8,0.6 3,0 1.2,1 0.2,4 0.2,7 1.2,9.4 3,10 4.8,9.2 5.4,7.2 4.6,5.2 2.8,4.6 1,5.2 0.2,6.6'],
+  7:['0,0! 5.6,0! 2,10!'],
+  8:['2.8,4.8 4.5,3.8 4.7,1.8 3.8,0.3 2.8,0 1.7,0.3 0.9,1.8 1.1,3.8 2.8,4.8 4.8,6 5.4,8 4.4,9.6 2.8,10 1.2,9.6 0.2,8 0.8,6 Z'],
+  9:['5,3.4 4.2,4.8 2.6,5.4 0.8,4.8 0,2.8 0.6,0.8 2.4,0 4.2,0.6 5.2,3 5.2,6 4.2,9 2.4,10 0.6,9.4'],
+  '-':['0.4,5.5! 3.6,5.5!'],
+  '!':['1,0! 1,6.8!','1,9.3! 1,10!'],
+  '.':['1,9.3! 1,10!'],
+  '?':['0.2,2 1.4,0.2 3.4,0.1 4.8,1.4 4.6,3.4 2.6,5 2.4,6.8!','2.4,9.3! 2.4,10!']
+};
+function parseStroke(s){
+  const t = s.trim().split(/\s+/); let closed = false;
+  if (t[t.length-1] === 'Z'){ closed = true; t.pop(); }
+  return {closed, pts:t.map(p => { const c = p.endsWith('!'); const [x, y] = p.replace('!', '').split(',').map(Number); return {x, y, c}; })};
+}
+const cleanText = s => (String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toUpperCase().split('').filter(ch => ch === ' ' || GLYPHS[ch]).join('').slice(0, 10).trim());
+
+// Catmull-Rom through the control points; a corner is a doubled point, so straight runs between corners stay straight
+function sampleStroke(pts, closed, step){
+  let L = [];
+  for (const p of pts){ L.push(p); if (p.c) L.push(p); }
+  if (closed) L = [L[L.length-1], ...L, L[0], L[1]];
+  else L = [L[0], ...L, L[L.length-1]];
+  const out = [];
+  for (let i = 1; i < L.length - 2; i++){
+    const p0 = L[i-1], p1 = L[i], p2 = L[i+1], p3 = L[i+2], d = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    if (d < 1e-6) continue;
+    const n = Math.max(2, Math.ceil(d/step));
+    for (let k = out.length ? 1 : 0; k <= n; k++){
+      const t = k/n, t2 = t*t, t3 = t2*t;
+      out.push({
+        x:.5*(2*p1.x + (-p0.x + p2.x)*t + (2*p0.x - 5*p1.x + 4*p2.x - p3.x)*t2 + (-p0.x + 3*p1.x - 3*p2.x + p3.x)*t3),
+        y:.5*(2*p1.y + (-p0.y + p2.y)*t + (2*p0.y - 5*p1.y + 4*p2.y - p3.y)*t2 + (-p0.y + 3*p1.y - 3*p2.y + p3.y)*t3)
+      });
+    }
+  }
+  return out;
+}
+
+/* ================= building a piece =================
+   wx: horizontal stretch · gap: letter spacing (negative = letters overlap) · body/outline/extrude: in letter heights
+   slant/jit/rot/bounce: ranges driven by the gesture (controlled → wild) */
+const STYLE = {
+  tag:  {wx:.72, gap:1.1,  body:0,   outline:0,   extrude:0,   slant:[.22,.6], jit:[.12,.75], rot:[.02,.16], bounce:[.02,.2], poly:false},
+  throw:{wx:1.08,gap:-.55, body:.34, outline:.07, extrude:.045, slant:[.04,.22], jit:[.08,.5], rot:[.02,.14], bounce:[.02,.14], poly:false},
+  wild: {wx:.96, gap:-1.5, body:.19, outline:.05, extrude:.09, slant:[.08,.3], jit:[.12,.6], rot:[.04,.22], bounce:[.04,.22], poly:false},
+  block:{wx:1.12,gap:.3,   body:.27, outline:.045, extrude:.13, slant:[0,.06], jit:[0,.3], rot:[0,.05], bounce:[0,.06], poly:true},
+  paste:{wx:1.08,gap:.4,   body:.25, outline:0,   extrude:0,   slant:[0,.03], jit:[0,.15], rot:[0,.03], bounce:[0,.04], poly:true}
+};
+function extendEnd(st, atStart, r, g, curlMax, lenMax){
+  const p = st.pts, n = p.length; if (n < 2) return;
+  const a = atStart ? p[0] : p[n-1], b = atStart ? p[1] : p[n-2];
+  let dx = a.x - b.x, dy = a.y - b.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+  const curl = (r() - .5)*2*curlMax, len = (1.8 + r()*lenMax)*(.6 + g*.6), c = Math.cos(curl), s = Math.sin(curl);
+  const nx = dx*c - dy*s, ny = dx*s + dy*c;
+  const add = [{x:a.x + (dx*.45 + nx*.55)*len*.55, y:a.y + (dy*.45 + ny*.55)*len*.55, c:false}, {x:a.x + nx*len, y:a.y + ny*len, c:false}];
+  a.c = r() < .5;
+  if (atStart){ p.unshift(...add.reverse()); st.arrowS = true; } else { p.push(...add); st.arrowE = true; }
+}
+function buildPiece(text, style, g, r, fit, opt = {}){
+  const S = STYLE[style], letters = [];
+  let pen = 0;
+  for (const ch of text){
+    if (ch === ' '){ pen += 3.4; continue; }
+    if (!GLYPHS[ch]) continue;
+    const strokes = GLYPHS[ch].map(parseStroke);
+    // bubble letters have no corners: every inner corner is inflated into a curve
+    if (style === 'throw') strokes.forEach(st => st.pts.forEach((p, i, a) => { if (i > 0 && i < a.length - 1) p.c = false; }));
+    let gw = 0; strokes.forEach(st => st.pts.forEach(p => { gw = Math.max(gw, p.x); }));
+    const jit = lr(S.jit, g);
+    strokes.forEach(st => st.pts.forEach(p => { p.x += (r() - .5)*2*jit; p.y += (r() - .5)*1.6*jit; }));
+    letters.push({strokes, gw, pen});
+    pen += gw*S.wx + S.gap + (style === 'tag' ? (r() - .5)*g*1.4 : 0);
+  }
+  if (!letters.length) return null;
+  const open = L => L.strokes.filter(st => !st.closed && st.pts.length > 1);
+  // wildstyle: arrows out of the stroke ends, bars that lock each letter into the next
+  if (style === 'wild'){
+    const pA = .22 + .35*g + (opt.arrows ? .25 : 0);
+    letters.forEach((L, i) => {
+      open(L).forEach(st => { if (r() < pA) extendEnd(st, false, r, g, 1.1, 2.6); else if (r() < pA*.45) extendEnd(st, true, r, g, 1.1, 2.2); });
+      if (i < letters.length - 1 && r() < .35 + .4*g){
+        const yb = 2.5 + r()*5, reach = L.gw + S.gap/S.wx + 2.6;
+        L.strokes.push({closed:false, pts:[{x:L.gw*.5, y:yb, c:true}, {x:reach, y:yb + (r() - .5)*3, c:true}]});
+      }
+    });
+  } else if (opt.arrows && style !== 'paste'){
+    const last = open(letters[letters.length-1]).pop(); if (last) extendEnd(last, false, r, g, .7, 2.4);
+  }
+  // tags: the hand leaves the last letter with a long flick
+  if (style === 'tag' && r() < .25 + .65*g){
+    const last = open(letters[letters.length-1]).pop();
+    if (last){ const p = last.pts, a = p[p.length-1]; p.push({x:a.x + 2.2, y:a.y + 1.4 + r(), c:false}, {x:a.x + 5 + r()*3, y:a.y - .5 - r()*2.5, c:false}); }
+  }
+  // gesture → per-letter rotation, bounce and size, then a global slant (top leans right)
+  const slant = lr(S.slant, g), rotA = lr(S.rot, g), bnc = lr(S.bounce, g);
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const L of letters){
+    const cxL = L.pen + L.gw*S.wx/2, a = (r() - .5)*2*rotA, k = 1 + (r() - .5)*.26*g, dy = (r() - .5)*2*bnc*10, ca = Math.cos(a), sa = Math.sin(a);
+    for (const st of L.strokes) for (const p of st.pts){
+      const lx = (L.pen + p.x*S.wx - cxL)*k, ly = (p.y - 5)*k;
+      let X = cxL + lx*ca - ly*sa, Y = 5 + lx*sa + ly*ca + dy;
+      X += slant*(10 - Y);
+      p.X = X; p.Y = Y;
+      x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y);
+    }
+  }
+  const padG = style === 'tag' ? 1 : (S.body/2 + S.outline + S.extrude)*10;
+  const spanX = x1 - x0 + padG*2, spanY = y1 - y0 + padG*2;
+  const s = Math.min(fit.maxW/spanX, fit.maxH/spanY), midX = (x0 + x1)/2, midY = (y0 + y1)/2;
+  const rot = fit.rot || 0, cr = Math.cos(rot), sr = Math.sin(rot);
+  const toPx = (X, Y) => { const u = (X - midX)*s, v = (Y - midY)*s; return {x:fit.cx + u*cr - v*sr, y:fit.cy + u*sr + v*cr, c:false}; };
+  const P = {style, letters, s, Hpx:10*s, body:S.body*10*s, outline:S.outline*10*s, extrude:S.extrude*10*s, rot, cx:fit.cx, cy:fit.cy,
+    spanW:spanX*s, spanH:spanY*s, extras:[]};
+  const step = Math.max(1.6, P.Hpx/120);
+  let bx0 = 1e9, by0 = 1e9, bx1 = -1e9, by1 = -1e9;
+  for (const L of letters){
+    let lx0 = 1e9, ly0 = 1e9, lx1 = -1e9, ly1 = -1e9;
+    for (const st of L.strokes){
+      const ctrl = st.pts.map(p => Object.assign(toPx(p.X, p.Y), {c:p.c}));
+      st.px = S.poly ? (st.closed ? [...ctrl, ctrl[0]] : ctrl) : sampleStroke(ctrl, st.closed, step);
+      for (const q of st.px){ lx0 = Math.min(lx0, q.x); lx1 = Math.max(lx1, q.x); ly0 = Math.min(ly0, q.y); ly1 = Math.max(ly1, q.y); }
+    }
+    L.bb = {x0:lx0, y0:ly0, x1:lx1, y1:ly1};
+    bx0 = Math.min(bx0, lx0); by0 = Math.min(by0, ly0); bx1 = Math.max(bx1, lx1); by1 = Math.max(by1, ly1);
+  }
+  const pad = P.body/2 + P.outline + P.extrude;
+  P.bounds = {x0:bx0 - pad, y0:by0 - pad, x1:bx1 + pad, y1:by1 + pad};
+  return P;
+}
+function shiftPiece(P, dx, dy){
+  for (const L of P.letters){ for (const st of L.strokes) for (const q of st.px){ q.x += dx; q.y += dy; } L.bb.x0 += dx; L.bb.x1 += dx; L.bb.y0 += dy; L.bb.y1 += dy; }
+  P.bounds.x0 += dx; P.bounds.x1 += dx; P.bounds.y0 += dy; P.bounds.y1 += dy; P.cx += dx; P.cy += dy;
+}
+
+/* ================= palettes ================= */
+function palette(s){
+  if (s.pal === 'mono'){ const c = s.mono; return {fill:[tint(c, .28), c, shade(c, .18)], outline:shade(c, .7), shadow:shade(c, .82), shine:'#ffffff', tag:c, aura:tint(c, .45), paper:'#f2efe6', ink:c, kind:'mono'}; }
+  if (s.pal === 'vibrante') return {fill:['#ffd23f','#ff7a2f','#ff3b6b'], outline:'#1b1446', shadow:'#2b5cff', shine:'#ffffff', tag:'#ff3b6b', aura:'#3bceac', paper:'#ff8cc0', ink:'#1b1446', kind:'vibrante'};
+  if (s.pal === 'fluor') return {fill:['#e4ff1a','#39ff14','#00e8ff'], outline:'#ff1fd1', shadow:'#2a0057', shine:'#ffffff', tag:'#39ff14', aura:'#fff200', paper:'#eaff2e', ink:'#151515', kind:'fluor'};
+  return {fill:['#ffffff','#c9cdd2','#7d838a','#dde0e3','#9aa0a6'], outline:'#0f1012', shadow:'#050506', shine:'#ffffff', tag:'#0f1012', aura:'#e9ecef', paper:'#f1efe8', ink:'#141414', kind:'cromo'};
+}
+function fillStyle(ctx, P, pal){
+  const b = P.bounds, gr = ctx.createLinearGradient(b.x0, b.y0, b.x0 + (b.y1 - b.y0)*.35, b.y1);
+  if (pal.kind === 'cromo'){ [[0,'#ffffff'],[.42,'#cfd3d8'],[.5,'#6f757c'],[.6,'#e6e8eb'],[1,'#9aa0a6']].forEach(([t, c]) => gr.addColorStop(t, c)); return gr; }
+  if (P.style === 'wild'){ const f = pal.fill; gr.addColorStop(0, f[0]); gr.addColorStop(.46, f[0]); gr.addColorStop(.46, f[1]); gr.addColorStop(.6, f[1]); gr.addColorStop(.6, f[2]); gr.addColorStop(1, f[2]); return gr; }
+  pal.fill.forEach((c, i, a) => gr.addColorStop(i/(a.length - 1), c));
+  return gr;
+}
+
+/* ================= drawing primitives ================= */
+function arrowHead(ctx, pts, atStart, size, grow){
+  const n = pts.length; if (n < 3) return;
+  const a = atStart ? pts[0] : pts[n-1], b = atStart ? pts[Math.min(3, n-1)] : pts[Math.max(0, n-4)];
+  let dx = a.x - b.x, dy = a.y - b.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+  ctx.beginPath();
+  ctx.moveTo(a.x + dx*size*1.15, a.y + dy*size*1.15);
+  ctx.lineTo(a.x - dx*size*.25 - dy*size, a.y - dy*size*.25 + dx*size);
+  ctx.lineTo(a.x - dx*size*.25 + dy*size, a.y - dy*size*.25 - dx*size);
+  ctx.closePath(); ctx.fill();
+  if (grow > 0){ ctx.lineWidth = grow*2; ctx.lineJoin = 'miter'; ctx.stroke(); }
+}
+// a letter's body: its strokes traced with a thick pen (round for bubbles, square for blocks), plus arrowheads
+function strokeLetter(ctx, L, width, style, dx, dy, square, grow){
+  ctx.save(); ctx.translate(dx, dy);
+  ctx.lineWidth = width; ctx.lineCap = square ? 'square' : 'round'; ctx.lineJoin = square ? 'miter' : 'round'; ctx.miterLimit = 2.6;
+  ctx.strokeStyle = ctx.fillStyle = style;
+  ctx.beginPath();
+  for (const st of L.strokes){ const p = st.px; if (!p || p.length < 2) continue; ctx.moveTo(p[0].x, p[0].y); for (let i = 1; i < p.length; i++) ctx.lineTo(p[i].x, p[i].y); if (st.closed) ctx.closePath(); }
+  ctx.stroke();
+  for (const st of L.strokes){
+    if (st.arrowE){ ctx.lineWidth = grow*2; arrowHead(ctx, st.px, false, width*.62 + grow*.2, grow); }
+    if (st.arrowS){ ctx.lineWidth = grow*2; arrowHead(ctx, st.px, true, width*.62 + grow*.2, grow); }
+  }
+  ctx.restore();
+}
+const T = mk(8, 8), tx = T.getContext('2d');
+// the fill goes through its own small canvas so its texture (marker streaks, uneven spray) stays inside the letter
+function fillLetter(ctx, L, P, grad, tool, square, r, off){
+  const pad = P.body*.75 + 4, x0 = Math.floor(L.bb.x0 - pad), y0 = Math.floor(L.bb.y0 - pad);
+  const w = Math.max(2, Math.ceil(L.bb.x1 + pad) - x0), h = Math.max(2, Math.ceil(L.bb.y1 + pad) - y0);
+  T.width = w; T.height = h;
+  tx.setTransform(1, 0, 0, 1, -x0, -y0);
+  strokeLetter(tx, L, P.body, grad, 0, 0, square, 0);
+  tx.globalCompositeOperation = 'source-atop';
+  if (tool === 'squeezer' || tool === 'chisel'){
+    // a marker fills in overlapping passes: darker where two passes cross
+    const sp = Math.max(6, P.body*.2), ccx = (L.bb.x0 + L.bb.x1)/2, ccy = (L.bb.y0 + L.bb.y1)/2, R = Math.hypot(w, h);
+    tx.save(); tx.translate(ccx, ccy); tx.rotate(-.65 + (r() - .5)*.3);
+    for (let y = -R; y < R; y += sp){
+      tx.strokeStyle = r() < .55 ? 'rgba(0,0,0,.14)' : 'rgba(255,255,255,.08)'; tx.lineWidth = sp*(1 + r()*.5); tx.lineCap = 'round';
+      tx.beginPath(); tx.moveTo(-R, y + (r() - .5)*3); tx.lineTo(R, y + (r() - .5)*sp*.7); tx.stroke();
+    }
+    tx.restore();
+  } else {
+    // spray coverage is never even: lighter and darker clouds where the can lingered
+    const n = tool === 'extintor' ? 14 : 9, a = tool === 'extintor' ? .22 : .11;
+    for (let i = 0; i < n; i++){
+      const x = lerp(L.bb.x0, L.bb.x1, r()), y = lerp(L.bb.y0, L.bb.y1, r()), rad = P.body*(.7 + r()*1.8);
+      const gr = tx.createRadialGradient(x, y, 0, x, y, rad), c = r() < .5 ? '255,255,255' : '0,0,0';
+      gr.addColorStop(0, `rgba(${c},${a})`); gr.addColorStop(1, `rgba(${c},0)`);
+      tx.fillStyle = gr; tx.fillRect(x - rad, y - rad, rad*2, rad*2);
+    }
+  }
+  tx.globalCompositeOperation = 'source-over'; tx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(T, x0 + off.x, y0 + off.y);
+}
+// a tag line, drawn the way each tool leaves it
+function tagStroke(ctx, pts, closed, w, color, tool, arrow){
+  const n = pts.length; if (n < 2) return;
+  if (tool === 'chisel'){
+    // a flat nib held at a fixed angle: the line is wide across the nib and hairline along it
+    const nx = Math.cos(-.8)*w/2, ny = Math.sin(-.8)*w/2;
+    ctx.fillStyle = color;
+    for (let i = 0; i < n - 1; i++){ const p = pts[i], q = pts[i+1]; ctx.beginPath(); ctx.moveTo(p.x + nx, p.y + ny); ctx.lineTo(q.x + nx, q.y + ny); ctx.lineTo(q.x - nx, q.y - ny); ctx.lineTo(p.x - nx, p.y - ny); ctx.closePath(); ctx.fill(); }
+  } else if (tool === 'squeezer'){
+    ctx.save(); ctx.globalAlpha = .86; ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < n; i++) ctx.lineTo(pts[i].x, pts[i].y); if (closed) ctx.closePath(); ctx.stroke(); ctx.restore();
+  } else {
+    // spray: the hand slows down in curves and at both ends, so more paint lands there
+    const slow = new Float32Array(n);
+    for (let i = 1; i < n - 1; i++){
+      const ax = pts[i].x - pts[i-1].x, ay = pts[i].y - pts[i-1].y, bx = pts[i+1].x - pts[i].x, by = pts[i+1].y - pts[i].y;
+      const la = Math.hypot(ax, ay) || 1, lb = Math.hypot(bx, by) || 1;
+      slow[i] = clamp((1 - (ax*bx + ay*by)/(la*lb))*5, 0, 1);
+    }
+    for (let k = 0; k < 2; k++) for (let i = 1; i < n - 1; i++) slow[i] = (slow[i-1] + slow[i]*2 + slow[i+1])/4;
+    ctx.strokeStyle = color; ctx.lineCap = 'round';
+    for (let i = 0; i < n - 1; i++){
+      const end = closed ? 0 : Math.exp(-i/5) + Math.exp(-(n - 2 - i)/5);
+      ctx.lineWidth = w*(.72 + .5*slow[i] + .45*end);
+      ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(pts[i+1].x, pts[i+1].y); ctx.stroke();
+    }
+  }
+  if (arrow){ ctx.fillStyle = ctx.strokeStyle = color; arrowHead(ctx, pts, false, w*2.1, 0); }
+}
+// scratching: two or three passes of a hard point, each leaving a bright cut with a dark lip
+function scratchStroke(ctx, pts, color, r){
+  const n = pts.length; if (n < 2) return;
+  const passes = 2 + (r() < .5 ? 1 : 0);
+  for (let k = 0; k < passes; k++){
+    const off = (r() - .5)*2.6, ext0 = 3 + r()*9, ext1 = 3 + r()*12, line = [];
+    for (let i = 0; i < n; i++){
+      const a = pts[Math.max(0, i-1)], b = pts[Math.min(n-1, i+1)]; let dx = b.x - a.x, dy = b.y - a.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+      line.push({x:pts[i].x - dy*off + (r() - .5)*.7, y:pts[i].y + dx*off + (r() - .5)*.7, dx, dy});
+    }
+    line.unshift({x:line[0].x - line[0].dx*ext0, y:line[0].y - line[0].dy*ext0});
+    const z = line[line.length-1]; line.push({x:z.x + z.dx*ext1, y:z.y + z.dy*ext1});
+    const path = (ox, oy) => { ctx.beginPath(); ctx.moveTo(line[0].x + ox, line[0].y + oy); for (let i = 1; i < line.length; i++) ctx.lineTo(line[i].x + ox, line[i].y + oy); ctx.stroke(); };
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(0,0,0,.42)'; ctx.lineWidth = 1.3; path(.9, 1);
+    ctx.strokeStyle = rgba(color, .75 + r()*.25); ctx.lineWidth = .8 + r()*.9; path(0, 0);
+  }
+}
+
+/* ================= a whole piece ================= */
+const UX = Math.cos(.9), UY = Math.sin(.9);   // 3D extrusion goes down and to the right
+function drawPiece(ctx, P, tool, pal, r, surf){
+  if (P.style === 'paste') return drawPaste(ctx, P, pal, r);
+  if (tool === 'rayado'){
+    P.letters.forEach(L => L.strokes.forEach(st => scratchStroke(ctx, st.px, surf.reveal, r)));
+    P.extras.forEach(e => scratchStroke(ctx, e.pts, surf.reveal, r));
+    // stray marks around the letters: a scratched wall is never only the word
+    const b = P.bounds;
+    for (let i = 0; i < 7; i++){ const x = lerp(b.x0, b.x1, r()), y = lerp(b.y0, b.y1, r()), a = r()*Math.PI, l = 6 + r()*22; scratchStroke(ctx, [{x, y}, {x:x + Math.cos(a)*l, y:y + Math.sin(a)*l}], surf.reveal, r); }
+    return;
+  }
+  const tagW = TOOL[tool].tagW*P.Hpx;
+  if (P.style === 'tag'){
+    P.letters.forEach(L => L.strokes.forEach(st => tagStroke(ctx, st.px, st.closed, tagW, pal.tag, tool, st.arrowE)));
+  } else {
+    const square = P.style === 'block', grad = fillStyle(ctx, P, pal), g = P.gesto;
+    if (P.extrude > 0) for (const L of P.letters) for (let k = P.extrude; k > 0; k -= 1.4) strokeLetter(ctx, L, P.body + 2*P.outline, pal.shadow, k*UX, k*UY, square, P.outline);
+    P.letters.forEach(L => {
+      strokeLetter(ctx, L, P.body + 2*P.outline, pal.outline, 0, 0, square, P.outline);
+      // a fast fill never lands exactly inside its outline
+      const off = {x:(r() - .5)*2*g*P.body*.13, y:(r() - .5)*2*g*P.body*.13};
+      fillLetter(ctx, L, P, grad, tool, square, r, off);
+      if (P.style === 'wild'){
+        // cuts: thin breaks across the letter body
+        ctx.strokeStyle = pal.outline; ctx.lineWidth = Math.max(2, P.outline*.7); ctx.lineCap = 'butt';
+        for (let c = 0; c < 2; c++){ const st = pick(r, L.strokes), p = st.px; if (p.length < 8) continue; const i = 2 + Math.floor(r()*(p.length - 4)), a = p[i-1], b = p[i+1];
+          let dx = b.x - a.x, dy = b.y - a.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; const h = P.body*.62;
+          ctx.beginPath(); ctx.moveTo(p[i].x - dy*h, p[i].y + dx*h); ctx.lineTo(p[i].x + dy*h*.2, p[i].y - dx*h*.2); ctx.stroke(); }
+      }
+      // shines: short white strokes on the side facing the light
+      ctx.strokeStyle = pal.shine; ctx.lineCap = 'round';
+      const shines = 1 + (r() < .5 ? 1 : 0);
+      for (let c = 0; c < shines; c++){
+        const st = pick(r, L.strokes), p = st.px; if (p.length < 6) continue;
+        const i = 2 + Math.floor(r()*(p.length - 4)), a = p[i-2], b = p[i+2]; let dx = b.x - a.x, dy = b.y - a.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
+        let nx = -dy, ny = dx; if (ny > 0 || (ny === 0 && nx > 0)){ nx = -nx; ny = -ny; }
+        const ox = p[i].x + nx*P.body*.27, oy = p[i].y + ny*P.body*.27, len = P.body*(square ? .45 : .32);
+        ctx.lineWidth = Math.max(2, P.body*.11);
+        ctx.beginPath(); ctx.moveTo(ox - dx*len, oy - dy*len); ctx.lineTo(ox + dx*len*.4, oy + dy*len*.4); ctx.stroke();
+        ctx.fillStyle = pal.shine; ctx.beginPath(); ctx.arc(ox + dx*len*.95, oy + dy*len*.95, Math.max(1.5, P.body*.06), 0, 7); ctx.fill();
+      }
+    });
+  }
+  const ew = Math.max(4, (P.style === 'tag' ? tagW : P.Hpx*.05));
+  P.extras.forEach(e => tagStroke(ctx, e.pts, false, ew, P.style === 'tag' ? pal.tag : pal.outline, tool, false));
+}
+
+// paste-up: a printed poster glued to the surface, with torn edges, wrinkles and a corner coming off
+function drawPaste(ctx, P, pal, r){
+  const m = P.Hpx*.22, w = P.spanW + m*2, h = P.spanH + m*2, hw = w/2, hh = h/2, f = Math.min(w, h)*.2, peel = r() < .7;
+  const poly = [];
+  const edge = (ax, ay, bx, by, nx, ny) => { const L = Math.hypot(bx - ax, by - ay), n = Math.max(2, Math.round(L/9));
+    for (let i = 0; i < n; i++){ const t = i/n, tear = r() < .05 ? 6 + r()*10 : r()*3.5; poly.push({x:lerp(ax, bx, t) + nx*tear, y:lerp(ay, by, t) + ny*tear}); } };
+  edge(-hw, -hh, peel ? hw - f : hw, -hh, 0, 1);
+  if (peel) edge(hw - f, -hh, hw, -hh + f, -.7, .7);
+  edge(hw, peel ? -hh + f : -hh, hw, hh, -1, 0);
+  edge(hw, hh, -hw, hh, 0, -1);
+  edge(-hw, hh, -hw, -hh, 1, 0);
+  const local = () => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.translate(P.cx, P.cy); ctx.rotate(P.rot); };
+  const tracePoly = () => { ctx.beginPath(); poly.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); };
+  ctx.save(); local();
+  // wet glue darkens the surface just around the paper
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 1.5; ctx.fillStyle = pal.paper; tracePoly(); ctx.fill(); ctx.restore();
+  tracePoly(); ctx.clip();
+  // paper fibers
+  ctx.fillStyle = GRAIN_PAT; ctx.globalAlpha = .1; ctx.fillRect(-hw - 20, -hh - 20, w + 40, h + 40); ctx.globalAlpha = 1;
+  // ink: printed letters, worn where the paper fibers lift
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = .94;
+  P.letters.forEach(L => strokeLetter(ctx, L, P.body, pal.ink, 0, 0, true, 0));
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = pal.paper;
+  const b = P.bounds;
+  for (let i = 0; i < 1600; i++){ ctx.globalAlpha = .25 + r()*.5; ctx.fillRect(lerp(b.x0, b.x1, r()), lerp(b.y0, b.y1, r()), 1 + r()*1.6, 1 + r()*1.6); }
+  ctx.globalAlpha = 1;
+  // wrinkles from the brush that pressed it on: a lit ridge with a shadow beside it
+  local();
+  // light falls off across the sheet
+  const sh = ctx.createLinearGradient(-hw, -hh, hw, hh); sh.addColorStop(0, 'rgba(255,255,255,.1)'); sh.addColorStop(1, 'rgba(0,0,0,.1)');
+  ctx.fillStyle = sh; ctx.fillRect(-hw - 20, -hh - 20, w + 40, h + 40);
+  if (FILTER_OK) ctx.filter = 'blur(1.4px)';
+  for (let i = 0; i < 16 + Math.floor(r()*8); i++){
+    const a = (r() - .5)*1.2 + (r() < .5 ? 0 : Math.PI/2), cx = (r() - .5)*w, cy = (r() - .5)*h, l = (.12 + r()*.35)*Math.max(w, h), dx = Math.cos(a)*l/2, dy = Math.sin(a)*l/2, bend = (r() - .5)*30;
+    const wr = (ox, oy) => { ctx.beginPath(); ctx.moveTo(cx - dx + ox, cy - dy + oy); ctx.quadraticCurveTo(cx + bend + ox, cy - bend*.5 + oy, cx + dx + ox, cy + dy + oy); ctx.stroke(); };
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 3 + r()*4; ctx.strokeStyle = 'rgba(255,255,255,.22)'; wr(0, 0);
+    ctx.lineWidth = 2 + r()*3; ctx.strokeStyle = 'rgba(0,0,0,.14)'; wr(3, 3);
+  }
+  ctx.filter = 'none';
+  // glue sheen
+  for (let i = 0; i < 5; i++){ ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = 20 + r()*50; ctx.beginPath(); const y = (r() - .5)*h; ctx.moveTo(-hw, y); ctx.lineTo(hw, y + (r() - .5)*h*.6); ctx.stroke(); }
+  ctx.restore();
+  // the lifted corner, folded back and casting a shadow
+  if (peel){
+    ctx.save(); local();
+    ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 10; ctx.shadowOffsetX = -3; ctx.shadowOffsetY = 5;
+    // the back of the sheet: paler, with the dried glue on it
+    const fl = ctx.createLinearGradient(hw - f, -hh, hw - f*.5, -hh + f*.5); fl.addColorStop(0, shade(pal.paper, .2)); fl.addColorStop(1, mix(pal.paper, '#efe9dc', .7));
+    ctx.fillStyle = fl;
+    ctx.beginPath(); ctx.moveTo(hw - f, -hh); ctx.lineTo(hw, -hh + f); ctx.quadraticCurveTo(hw - f*.55, -hh + f*.85, hw - f*.88, -hh + f*1.02); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+}
+
+/* ================= tools: what happens after the paint lands ================= */
+const TOOL = {
+  aerosol: {tagW:.07,  core:1.1, over:[11, .2],  speck:30000, speckR:1.3, drips:{n:55,  len:.6, w:[1.7, 3.4], a:1}},
+  squeezer:{tagW:.085, core:.35, over:null,      speck:0,     speckR:0,   drips:{n:170, len:1,  w:[1.1, 2.3], a:.85}},
+  chisel:  {tagW:.13,  core:.2,  over:null,      speck:0,     speckR:0,   drips:{n:10,  len:.3, w:[1, 1.8],   a:.95}},
+  extintor:{tagW:.2,   core:3.2, over:[30, .34], speck:70000, speckR:3.4, drips:{n:110, len:1.5, w:[2.6, 6.4], a:1}},
+  rayado:  {tagW:.02,  core:0,   over:null,      speck:0,     speckR:0,   drips:null}
+};
+const C = mk(), cx = C.getContext('2d', {willReadFrequently:true});
+const B = mk(), bx = B.getContext('2d', {willReadFrequently:true});
+const A = mk(), ax = A.getContext('2d');
+const HC = mk(), hx = HC.getContext('2d');
+
+// gravity: paint that pooled on the lower edge of a shape runs straight down
+function addDrips(spec, carga, Href, r, area){
+  const img = cx.getImageData(0, 0, W, H).data, cands = [];
+  for (let x = 2; x < W - 2; x += 2) for (let y = 2; y < H - 4; y++){
+    const i = (y*W + x)*4; if (img[i+3] > 200 && img[i + 3 + W*8] < 25) cands.push(i);
+  }
+  if (!cands.length) return;
+  const count = Math.round(spec.n*Math.pow(carga, 1.35)*clamp(area*2.4, .35, 1.6));
+  const maxLen = spec.len*Href*(.2 + carga*.9);
+  for (let k = 0; k < count; k++){
+    const i = cands[Math.floor(r()*cands.length)], x = (i/4) % W, y = Math.floor(i/4/W);
+    const col = `rgba(${img[i]},${img[i+1]},${img[i+2]},${spec.a})`, len = maxLen*(.08 + .92*r()*r()), w = lerp(spec.w[0], spec.w[1], r());
+    cx.strokeStyle = cx.fillStyle = col; cx.lineCap = 'round';
+    let px = x, py = y - 2; const ph = r()*6;
+    for (let d = 0; d < len; d += 3){
+      const t = d/len, ww = w*(1 - .35*t); const nx = x + Math.sin(ph + d*.03)*.6, ny = y - 2 + d;
+      cx.lineWidth = ww; cx.beginPath(); cx.moveTo(px, py); cx.lineTo(nx, ny + 3); cx.stroke(); px = nx; py = ny + 3;
+    }
+    cx.beginPath(); cx.ellipse(px, py, w*.62, w*.8, 0, 0, 7); cx.fill();
+  }
+}
+let MOTTLE = null;
+function mottle(){
+  if (MOTTLE) return MOTTLE;
+  const w = 350, h = 200; MOTTLE = mk(w, h); const g = MOTTLE.getContext('2d'), im = g.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){ const v = fbm(x/26, y/26, 41, 3), j = (y*w + x)*4; im.data[j+3] = 255*clamp((v - .45)*3, 0, 1); }
+  g.putImageData(im, 0, 0); return MOTTLE;
+}
+// dry spray: the paint breaks into separate droplets instead of a film
+function dryTile(dry, r){
+  const c = mk(160, 160), g = c.getContext('2d');
+  g.fillStyle = `rgba(0,0,0,${1 - dry*.88})`; g.fillRect(0, 0, 160, 160); g.fillStyle = '#000';
+  for (let i = 0; i < 1400; i++){ g.beginPath(); g.arc(r()*160, r()*160, .4 + r()*1.1, 0, 7); g.fill(); }
+  return c;
+}
+// C holds the crisp paint; this turns it into what the tool really leaves on the surface
+function compose(target, tool, carga, Href, r, box){
+  const spec = TOOL[tool];
+  const area = ((box.x1 - box.x0)*(box.y1 - box.y0))/(W*H);
+  if (tool === 'aerosol' || tool === 'extintor'){
+    cx.save(); cx.globalCompositeOperation = 'destination-out'; cx.globalAlpha = tool === 'extintor' ? .3 : .16; cx.drawImage(mottle(), 0, 0, W, H);
+    const dry = clamp((.5 - carga)/.5, 0, 1);
+    if (dry > 0){ cx.globalCompositeOperation = 'destination-in'; cx.globalAlpha = 1; cx.fillStyle = cx.createPattern(dryTile(dry, r), 'repeat'); cx.fillRect(0, 0, W, H); }
+    cx.restore();
+  }
+  if (spec.drips && carga > .02) addDrips(spec.drips, carga, Href, r, area);
+  if (spec.over){
+    bx.clearRect(0, 0, W, H); blurDraw(bx, C, spec.over[0]);
+    target.save(); target.globalAlpha = spec.over[1]*(.6 + carga*.8); target.drawImage(B, 0, 0); target.restore();
+    // overspray speckles: loose droplets that fly past the edge of the stroke
+    const x0 = clamp(Math.floor(box.x0 - 60), 0, W - 1), y0 = clamp(Math.floor(box.y0 - 60), 0, H - 1), x1 = clamp(Math.ceil(box.x1 + 60), 1, W), y1 = clamp(Math.ceil(box.y1 + 60), 1, H);
+    const bw = x1 - x0, bh = y1 - y0;
+    if (bw > 2 && bh > 2){
+      const bd = bx.getImageData(x0, y0, bw, bh).data, cd = cx.getImageData(x0, y0, bw, bh).data;
+      const tries = Math.round(spec.speck*(bw*bh)/(W*H)*(.5 + carga));
+      for (let k = 0; k < tries; k++){
+        const x = Math.floor(r()*bw), y = Math.floor(r()*bh), j = (y*bw + x)*4, a = bd[j+3]/255;
+        if (a < .02 || a > .55 || cd[j+3] > 30 || r() > a*2.2) continue;
+        target.fillStyle = `rgba(${bd[j]},${bd[j+1]},${bd[j+2]},${.45 + r()*.5})`;
+        target.beginPath(); target.arc(x0 + x, y0 + y, .35 + r()*spec.speckR, 0, 7); target.fill();
+      }
+    }
+  }
+  blurDraw(target, C, spec.core);
+}
+
+/* ================= surfaces ================= */
+const GRAIN = (() => { const c = mk(128, 128), g = c.getContext('2d'), im = g.createImageData(128, 128); for (let i = 0; i < im.data.length; i += 4){ const v = Math.random()*255; im.data[i] = im.data[i+1] = im.data[i+2] = v; im.data[i+3] = 255; } g.putImageData(im, 0, 0); return c; })();
+const GRAIN_PAT = mk(1, 1).getContext('2d').createPattern(GRAIN, 'repeat');
+const surfCache = {};
+function surface(k){
+  if (surfCache[k]) return surfCache[k];
+  const c = mk(), g = c.getContext('2d');
+  if (k === 'cromo'){
+    const gr = g.createLinearGradient(0, 0, 0, H);
+    [[0,'#f6f8fa'],[.22,'#d4d8dd'],[.4,'#8e949b'],[.47,'#2e3237'],[.52,'#3d4248'],[.62,'#a9aeb4'],[.82,'#e3e6e9'],[1,'#b3b8be']].forEach(([t, col]) => gr.addColorStop(t, col));
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    // soft reflections of the room: a window and a lamp
+    [[.18, .35, .22], [.72, .12, .16]].forEach(([x, wd, a]) => { const lg = g.createLinearGradient(W*x - W*wd, 0, W*x + W*wd, 0); lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(.5, `rgba(255,255,255,${a})`); lg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = lg; g.fillRect(0, 0, W, H); });
+  } else if (k === 'acrilico'){
+    const gr = g.createRadialGradient(W*.5, H*.4, 50, W*.5, H*.5, W*.75); gr.addColorStop(0, '#2a2f36'); gr.addColorStop(1, '#121417');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    // what sits behind the smoked sheet, blurred by it: the keybed and the board under the panel
+    const ins = mk(), ig = ins.getContext('2d');
+    ig.fillStyle = 'rgba(255,255,255,.08)'; for (let i = 0; i < 22; i++) ig.fillRect(40 + i*62, H*.72, 54, H*.3);
+    ig.fillStyle = 'rgba(0,0,0,.35)'; for (let i = 0; i < 22; i++) if ([1,2,4,5,6].includes(i % 7)) ig.fillRect(40 + i*62 + 38, H*.72, 34, H*.16);
+    ig.fillStyle = 'rgba(120,140,150,.08)'; ig.fillRect(W*.1, H*.12, W*.8, H*.36);
+    blurDraw(g, ins, 12);
+    const gl = g.createLinearGradient(0, 0, W, H); gl.addColorStop(0, 'rgba(255,255,255,0)'); gl.addColorStop(.32, 'rgba(255,255,255,0)'); gl.addColorStop(.4, 'rgba(255,255,255,.09)'); gl.addColorStop(.5, 'rgba(255,255,255,0)');
+    g.fillStyle = gl; g.fillRect(0, 0, W, H);
+  } else {
+    const hw = W/2, hh = H/2, lo = mk(hw, hh), lg = lo.getContext('2d'), im = lg.createImageData(hw, hh), d = im.data;
+    const A1 = rgb('#3d2414'), A2 = rgb('#93603a'), base = rgb('#464a4f'), R1 = rgb('#4a210f'), R2 = rgb('#b65a22'), R3 = rgb('#2e140a'), R4 = rgb('#d47a33');
+    for (let y = 0; y < hh; y++) for (let x = 0; x < hw; x++){
+      const X = x*2, Y = y*2, j = (y*hw + x)*4; let c;
+      if (k === 'nogal'){
+        // quarter-sawn walnut: fine, nearly straight grain that drifts slowly, with long darker figure bands
+        const warp = fbm(X/700, Y/240, 3, 3), ring = Math.sin((Y + warp*90)/4.5), t = Math.pow(.5 + .5*ring, 3), fig = fbm(X/900, Y/90, 11, 3);
+        c = A1.map((v, i) => lerp(v, A2[i], clamp(fig*1.3 - .2, 0, 1))*(1 - .2*t));
+      } else if (k === 'corten'){
+        // weathering steel: broad patina blotches, rust that ran down with the rain, fine pitting
+        const n = fbm(X/230, Y/230, 4, 4), run = fbm(X/28, Y/520, 6, 3), n2 = fbm(X/11, Y/11, 9, 2);
+        c = R1.map((v, i) => lerp(v, R2[i], clamp(n*1.3 - .15, 0, 1)));
+        c = c.map((v, i) => lerp(v, R3[i], clamp((run - .5)*1.6, 0, .45)));
+        if (n2 > .68) c = c.map((v, i) => lerp(v, R3[i], clamp((n2 - .68)*2.5, 0, .5)));
+        if (n2 < .3) c = c.map((v, i) => lerp(v, R4[i], clamp((.3 - n2)*1.5, 0, .35)));
+      } else {
+        const v = 1 + (fbm(X/240, Y/240, 2, 3) - .5)*.12 + (1 - Y/H)*.05;
+        c = base.map(q => q*v);
+      }
+      d[j] = c[0]; d[j+1] = c[1]; d[j+2] = c[2]; d[j+3] = 255;
+    }
+    lg.putImageData(im, 0, 0); g.drawImage(lo, 0, 0, W, H);
+    if (k === 'nogal'){ const gl = g.createLinearGradient(0, 0, 0, H); gl.addColorStop(0, 'rgba(255,240,220,.08)'); gl.addColorStop(.5, 'rgba(255,240,220,0)'); g.fillStyle = gl; g.fillRect(0, 0, W, H); }
+  }
+  const grain = {anodizado:.22, nogal:.12, cromo:.03, acrilico:.05, corten:.24}[k];
+  g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = grain; g.fillStyle = GRAIN_PAT; g.fillRect(0, 0, W, H); g.restore();
+  return surfCache[k] = c;
+}
+
+/* ================= the wall's history ================= */
+const OLD = ['KAOS','ZURK','NEKO','OMEN','RASK','TOXI','VEKS','DUBE','KRAM','SIEN','FOK','MIAU','BRUS','ZERO','LUPE','ROK'];
+const OLD_COLORS = ['#c2221f','#2c6fb7','#151515','#e0a526','#7a5ab5','#2b6b4a','#e5532c','#f4f4f4','#ff6fae','#3bceac'];
+function buff(ctx, r, avg){
+  const w = 140 + r()*420, h = 70 + r()*220, x = r()*(W - w), y = r()*(H - h);
+  const col = mix(avg, pick(r, ['#7d7f82','#8f8a80','#5f6366','#a3a29c','#6b6f63']), .5);
+  ctx.save(); ctx.globalAlpha = .93; ctx.fillStyle = col; ctx.beginPath();
+  // a roller leaves straight sides and ragged ends
+  ctx.moveTo(x, y); for (let i = 0; i <= 10; i++) ctx.lineTo(x + w*i/10, y + (r() - .5)*10);
+  for (let i = 0; i <= 8; i++) ctx.lineTo(x + w + (r() - .5)*14, y + h*i/8);
+  for (let i = 10; i >= 0; i--) ctx.lineTo(x + w*i/10, y + h + (r() - .5)*10);
+  for (let i = 8; i >= 0; i--) ctx.lineTo(x + (r() - .5)*14, y + h*i/8);
+  ctx.closePath(); ctx.fill(); ctx.clip();
+  // roller laps: each pass overlaps the last, leaving a faint band and a slightly heavier edge
+  for (let yy = y - 10; yy < y + h + 10; yy += 26 + r()*20){ ctx.fillStyle = r() < .5 ? 'rgba(255,255,255,.025)' : 'rgba(0,0,0,.03)'; ctx.fillRect(x - 20, yy, w + 40, 18 + r()*10); ctx.fillStyle = 'rgba(0,0,0,.04)'; ctx.fillRect(x - 20, yy, w + 40, 1.5); }
+  ctx.fillStyle = GRAIN_PAT; ctx.globalAlpha = .05; ctx.fillRect(x - 20, y - 20, w + 40, h + 40);
+  ctx.restore();
+}
+function oldLayer(count, r, alpha){
+  cx.clearRect(0, 0, W, H);
+  for (let i = 0; i < count; i++){
+    const style = r() < .68 ? 'tag' : 'throw', col = mix(pick(r, OLD_COLORS), '#8a8a8a', .18 + r()*.25);
+    const P = buildPiece(pick(r, OLD), style, .4 + r()*.6, r, {cx:r()*W, cy:r()*H, maxW:W*.42, maxH:H*(style === 'tag' ? .08 + r()*.16 : .12 + r()*.16), rot:(r() - .5)*.35});
+    if (!P) continue;
+    P.gesto = .5;
+    const pal = {fill:[col, col, shade(col, .12)], outline:r() < .5 ? '#151515' : '#f2f2f2', shadow:'#111', shine:'#fff', tag:col, kind:'old'};
+    drawPiece(cx, P, r() < .25 ? 'squeezer' : 'aerosol', pal, r, null);
+  }
+  hx.clearRect(0, 0, W, H);
+  compose(hx, 'aerosol', .45, 140, r, {x0:0, y0:0, x1:W, y1:H});
+  out.save(); out.globalAlpha = alpha; out.drawImage(HC, 0, 0); out.restore();
+}
+function drawHistory(s, r, surf){
+  const n = Math.round(2 + s.historia*13);
+  oldLayer(Math.ceil(n*.6), r, .5 + .15*r());
+  for (let i = 0, nb = Math.round(s.historia*4.5); i < nb; i++) buff(out, r, surf.avg);
+  oldLayer(Math.floor(n*.4), r, .72);
+}
+
+/* ================= extras ================= */
+function crownFor(P){
+  const L = P.letters[0], h = P.Hpx*.34, x = L.bb.x0 + (L.bb.x1 - L.bb.x0)*.1, y = P.bounds.y0 - h*.05, w = h*1.3;
+  return {pts:sampleStroke([{x, y, c:true}, {x:x + w*.12, y:y - h*.75, c:true}, {x:x + w*.36, y:y - h*.3, c:true}, {x:x + w*.52, y:y - h, c:true}, {x:x + w*.68, y:y - h*.3, c:true}, {x:x + w*.9, y:y - h*.75, c:true}, {x:x + w, y, c:true}, {x, y, c:true}], false, 3)};
+}
+function underlineFor(P, r){
+  const b = P.bounds, y = b.y1 + P.Hpx*.06;
+  return {pts:sampleStroke([{x:b.x0 + P.Hpx*.1, y:y - P.Hpx*.02}, {x:(b.x0 + b.x1)/2, y:y + P.Hpx*.07}, {x:b.x1 - P.Hpx*.05, y:y + P.Hpx*.01}, {x:b.x1 + P.Hpx*.25, y:y - P.Hpx*(.25 + r()*.2)}], false, 3)};
+}
+function sparkle(ctx, x, y, R){
+  ctx.save(); ctx.translate(x, y);
+  const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, R*.7); gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, R*.7, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath();
+  for (let i = 0; i < 8; i++){ const a = i*Math.PI/4 - Math.PI/2, rr = i % 2 ? R*.09 : (i % 4 === 0 ? R : R*.7); ctx.lineTo(Math.cos(a)*rr, Math.sin(a)*rr); }
+  ctx.closePath(); ctx.fill(); ctx.restore();
+}
+
+/* ================= layout and render ================= */
+const out = document.getElementById('wall').getContext('2d');
+function effective(s){
+  const e = {...s, ador:{...s.ador}}, notes = [];
+  if (!ALLOWED[e.tool].includes(e.style)) e.style = ALLOWED[e.tool][0];
+  if (e.tool === 'rayado'){ notes.push('El rayado solo hace tags: raspando no se puede rellenar una letra.', 'No tiene color: lo que se ve es el material de abajo.'); e.ador.halo = false; e.ador.estrellas = false; }
+  if (e.tool === 'extintor') notes.push('El extintor no tiene la precisión para bloques ni wildstyle: solo tag o throw-up.');
+  if (e.style === 'paste') notes.push('Es un afiche impreso: la herramienta y la carga no cambian nada; la paleta define el papel y la tinta.');
+  return {e, notes};
+}
+function layout(s, r){
+  const list = [], fits = {tag:[.84, .46], throw:[.86, .52], wild:[.86, .56], block:[.86, .5], paste:[.58, .4]}, [fw, fh] = fits[s.style];
+  const opt = {arrows:s.ador.flechas};
+  if (s.comp === 'pieza'){
+    const P = buildPiece(s.text, s.style, s.gesto, r, {cx:W/2, cy:H*.47, maxW:W*fw, maxH:H*fh, rot:(r() - .5)*.08*s.gesto}, opt);
+    if (P){ P.main = true; list.push(P); }
+  } else {
+    const cells = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) cells.push([i, j]);
+    cells.sort(() => r() - .5);
+    const n = s.style === 'tag' ? 8 : 5;
+    for (let k = 0; k < n; k++){
+      const [i, j] = cells[k % 9], sz = s.style === 'tag' ? .13 + r()*.12 : .2 + r()*.13;
+      const P = buildPiece(s.text, s.style, s.gesto, r, {cx:W*(.18 + i*.32 + (r() - .5)*.12), cy:H*(.2 + j*.3 + (r() - .5)*.1), maxW:W*.5, maxH:H*sz, rot:(r() - .5)*.32}, opt);
+      if (P){ if (!k) P.main = true; list.push(P); }
+    }
+  }
+  const main = list.find(P => P.main);
+  if (main && s.style !== 'paste'){
+    if (s.ador.corona) main.extras.push(crownFor(main));
+    if (s.ador.subrayado) main.extras.push(underlineFor(main, r));
+  }
+  // a finished piece is always signed with a small tag
+  if (main && s.comp === 'pieza' && s.style !== 'tag' && s.style !== 'paste'){
+    const sig = buildPiece(s.text.replace(/\s+/g, '') + ' 26', 'tag', Math.min(1, s.gesto + .3), r, {cx:0, cy:0, maxW:W*.3, maxH:Math.max(34, main.Hpx*.17), rot:-.06}, {});
+    if (sig){ shiftPiece(sig, clamp(main.bounds.x1 - (sig.bounds.x1 - sig.bounds.x0)*.45, 20, W - 20 - (sig.bounds.x1 - sig.bounds.x0)/2), clamp(main.bounds.y1 + (sig.bounds.y1 - sig.bounds.y0)*.15, 30, H - 30)); sig.sig = true; list.push(sig); }
+  }
+  list.forEach(P => { P.gesto = s.gesto; });
+  return list;
+}
+function render(){
+  const {e:s, notes} = effective(state);
+  const r = rng(state.seed), surf = SURFACES.find(x => x.k === s.surface), pal = palette(s);
+  out.setTransform(1, 0, 0, 1, 0, 0); out.globalAlpha = 1; out.globalCompositeOperation = 'source-over';
+  out.drawImage(surface(s.surface), 0, 0);
+  if (s.historia > .02) drawHistory(s, rng(state.seed*7 + 3), surf);
+  const pieces = layout(s, r);
+  if (!pieces.length){ updateUI(s, notes); return; }
+  const Href = Math.max(...pieces.map(P => P.Hpx));
+  const box = pieces.reduce((b, P) => ({x0:Math.min(b.x0, P.bounds.x0), y0:Math.min(b.y0, P.bounds.y0), x1:Math.max(b.x1, P.bounds.x1), y1:Math.max(b.y1, P.bounds.y1)}), {x0:W, y0:H, x1:0, y1:0});
+  const tool = s.style === 'paste' ? 'chisel' : s.tool;
+  // halo: a soft cloud of a second color sprayed behind the letters
+  if (s.ador.halo){
+    ax.clearRect(0, 0, W, H);
+    for (const P of pieces){ if (P.sig) continue; const wd = P.style === 'tag' ? TOOL[tool].tagW*P.Hpx + P.Hpx*.2 : P.body + 2*P.outline + P.Hpx*.22;
+      P.letters.forEach(L => strokeLetter(ax, L, wd, pal.aura, 0, 0, P.style === 'block' || P.style === 'paste', 0)); }
+    blurDraw(out, A, Href*.07, .8);
+  }
+  cx.clearRect(0, 0, W, H);
+  if (s.style === 'paste'){
+    // the poster is printed, so it skips the paint pass; its signature tag still goes through the tool
+    for (const P of pieces) if (!P.sig){ out.save(); drawPaste(out, P, pal, r); out.restore(); }
+  } else {
+    for (const P of pieces) drawPiece(cx, P, P.sig && s.tool !== 'rayado' ? s.tool : tool, pal, r, surf);
+    compose(out, s.tool === 'rayado' ? 'rayado' : tool, s.carga, Href, r, box);
+  }
+  if (s.ador.estrellas){
+    for (const P of pieces){ if (P.sig) continue; const n = P.main ? 4 : 1;
+      for (let i = 0; i < n; i++){ const L = pick(r, P.letters), st = pick(r, L.strokes), p = st.px; if (!p.length) continue;
+        let best = p[0]; for (let k = 0; k < 6; k++){ const q = p[Math.floor(r()*p.length)]; if (q.y < best.y) best = q; }
+        sparkle(out, best.x - P.body*.15, best.y - P.body*.35, P.Hpx*(.07 + r()*.07)); } }
+  }
+  updateUI(s, notes);
+}
+
+/* ================= UI ================= */
+const $ = id => document.getElementById(id);
+const els = {text:$('text'), styles:$('styles'), tools:$('tools'), gesto:$('gesto'), pals:$('pals'), mono:$('mono'), monoWrap:$('monoWrap'),
+  carga:$('carga'), historia:$('historia'), ador:$('ador'), comp:$('comp'), surf:$('surf'), notes:$('notes'), presets:$('presets'), busy:$('busy')};
+const segButtons = (el, list, key) => { el.innerHTML = list.map(o => `<button type="button" data-k="${o.k}">${o.n}</button>`).join(''); el.addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b || b.disabled) return; state[key] = b.dataset.k; if (key === 'tool' && !ALLOWED[state.tool].includes(state.style)) state.style = ALLOWED[state.tool][0]; activePreset = -1; schedule(); }); };
+segButtons(els.styles, STYLES, 'style');
+segButtons(els.tools, TOOLS, 'tool');
+segButtons(els.comp, COMPS, 'comp');
+segButtons(els.surf, SURFACES, 'surface');
+const swatchCss = k => k === 'cromo' ? 'linear-gradient(160deg,#fff 0%,#cfd3d8 45%,#5c6168 52%,#e6e8eb 62%,#0f1012 63%,#0f1012 100%)'
+  : k === 'mono' ? `linear-gradient(160deg,${tint(state.mono, .3)},${state.mono} 55%,${shade(state.mono, .7)} 56%)`
+  : k === 'vibrante' ? 'linear-gradient(160deg,#ffd23f,#ff7a2f 35%,#ff3b6b 55%,#1b1446 56%,#1b1446 75%,#2b5cff 76%)'
+  : 'linear-gradient(160deg,#e4ff1a,#39ff14 35%,#00e8ff 55%,#ff1fd1 56%,#ff1fd1 75%,#2a0057 76%)';
+function renderPals(){ els.pals.innerHTML = PALETTES.map(p => `<button type="button" data-k="${p.k}"><i style="background:${swatchCss(p.k)}"></i>${p.n}</button>`).join(''); }
+renderPals();
+els.pals.addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b || b.disabled) return; state.pal = b.dataset.k; activePreset = -1; schedule(); });
+els.ador.innerHTML = ADORNOS.map(a => `<button type="button" data-k="${a.k}">${a.n}</button>`).join('');
+els.ador.addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b || b.disabled) return; state.ador[b.dataset.k] = !state.ador[b.dataset.k]; activePreset = -1; schedule(); });
+els.text.addEventListener('input', () => { state.text = cleanText(els.text.value) || 'TALLER'; schedule(); });
+els.mono.addEventListener('input', () => { state.mono = els.mono.value; renderPals(); schedule(); });
+for (const k of ['gesto', 'carga', 'historia']) els[k].addEventListener('input', () => { state[k] = els[k].value/100; activePreset = -1; schedule(); });
+$('reseed').addEventListener('click', () => { state.seed = Math.floor(Math.random()*1e9); schedule(); });
+$('save').addEventListener('click', () => { const a = document.createElement('a'); a.download = `grafiti-${state.text.toLowerCase().replace(/\s+/g, '-')}.png`; a.href = $('wall').toDataURL('image/png'); a.click(); });
+let activePreset = 0;
+els.presets.innerHTML = PRESETS.map((p, i) => `<button type="button" class="chip" data-i="${i}">${p.n}</button>`).join('');
+els.presets.addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b) return; applyPreset(+b.dataset.i); });
+function applyPreset(i){
+  const p = PRESETS[i].s; activePreset = i;
+  Object.assign(state, p, {ador:{flechas:false, corona:false, estrellas:false, subrayado:false, halo:false, ...p.ador}});
+  renderPals(); schedule();
+}
+function updateUI(s, notes){
+  const press = (el, k) => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
+  press(els.styles, s.style); press(els.tools, s.tool); press(els.pals, s.pal); press(els.comp, s.comp); press(els.surf, s.surface);
+  els.styles.querySelectorAll('button').forEach(b => { b.disabled = !ALLOWED[s.tool].includes(b.dataset.k); });
+  els.tools.querySelectorAll('button').forEach(b => { b.disabled = s.style === 'paste' && b.dataset.k !== s.tool; });
+  els.pals.querySelectorAll('button').forEach(b => { b.disabled = s.tool === 'rayado'; });
+  els.ador.querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', String(!!s.ador[b.dataset.k])); b.disabled = s.tool === 'rayado' && (b.dataset.k === 'halo' || b.dataset.k === 'estrellas'); });
+  els.carga.disabled = s.tool === 'rayado' || s.style === 'paste';
+  els.monoWrap.hidden = s.pal !== 'mono' || s.tool === 'rayado';
+  els.gesto.value = Math.round(state.gesto*100); els.carga.value = Math.round(state.carga*100); els.historia.value = Math.round(state.historia*100);
+  els.mono.value = state.mono;
+  if (document.activeElement !== els.text) els.text.value = state.text;
+  const st = STYLES.find(x => x.k === s.style), tl = TOOLS.find(x => x.k === s.tool);
+  $('styleName').textContent = st.n; $('styleDesc').textContent = st.d;
+  $('toolName').textContent = tl.n; $('toolDesc').textContent = tl.d;
+  $('palName').textContent = PALETTES.find(p => p.k === s.pal).n;
+  els.notes.innerHTML = notes.map(n => `<span>${n}</span>`).join('');
+  els.presets.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === activePreset)));
+}
+let pending = 0;
+function schedule(){
+  if (pending) return;
+  els.busy.classList.add('on');
+  pending = requestAnimationFrame(() => setTimeout(() => {
+    pending = 0;
+    try { render(); } catch (err){ console.error(err); els.notes.textContent = 'Algo falló al pintar: ' + err.message; }
+    els.busy.classList.remove('on');
+  }, 0));
+}
+applyPreset(0);
+</script>
+</body>
+</html>

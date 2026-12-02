@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Escucha de temas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+/* A listening room for the configurator's background music: the ten songs, played by the same engine as the page
+   (read live from taller-model-d.html, so what sounds here is what sounds there), one pass each, one after another.
+   Each row says whether the song stays and which one opens the playlist; the choices are read back from this page. */
+:root{
+  --bg:#f2f2f4; --card:#ffffff; --ink:#111113; --muted:#6e6e76; --faint:#a1a1aa; --fill:#f4f4f6; --fill-2:#ebebee;
+  --hair:inset 0 0 0 1px rgba(0,0,0,.1); --on-ink:#fff; --shadow:0 1px 2px rgba(16,16,20,.06),0 1px 1px rgba(16,16,20,.04);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0c0c0d; --card:#18181b; --ink:#f4f4f5; --muted:#9a9aa3; --faint:#62626b; --fill:#232327; --fill-2:#2c2c31;
+  --hair:inset 0 0 0 1px rgba(255,255,255,.12); --on-ink:#0c0c0d; --shadow:none; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c0c0d; --card:#18181b; --ink:#f4f4f5; --muted:#9a9aa3; --faint:#62626b; --fill:#232327; --fill-2:#2c2c31;
+  --hair:inset 0 0 0 1px rgba(255,255,255,.12); --on-ink:#0c0c0d; --shadow:none; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Inter",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+main{max-width:720px;margin:0 auto;padding:40px 16px 64px}
+h1{margin:0 0 20px;font-size:26px;font-weight:600;letter-spacing:-.025em}
+.err{color:#d92d20;font-size:14px}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.song{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:14px;padding:14px 16px;border-radius:18px;background:var(--card);box-shadow:var(--shadow);transition:opacity .2s}
+.song.out:not(.on){opacity:.5}
+.play{width:44px;height:44px;border:none;border-radius:50%;background:var(--fill);color:var(--ink);display:grid;place-items:center;cursor:pointer;transition:background .15s}
+.play:hover{background:var(--fill-2)}
+.on .play{background:var(--ink);color:var(--on-ink)}
+.play svg{display:block}
+.play .stop,.on .play .go{display:none}
+.on .play .stop{display:block}
+.top{display:flex;align-items:baseline;gap:8px;min-width:0}
+.top h2{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{flex:none;font-size:11px;font-weight:500;line-height:1.6;color:var(--muted);background:var(--fill);border-radius:999px;padding:1px 8px}
+.time{margin-left:auto;flex:none;font-size:13px;color:var(--faint);font-variant-numeric:tabular-nums}
+.desc{margin:2px 0 8px;font-size:13px;color:var(--muted)}
+/* where the song is: the filled part grows as it plays; the ticks mark every four bars, where the songs change */
+.prog{position:relative;height:6px;border-radius:999px;background:var(--fill);overflow:hidden;cursor:pointer}
+.prog i{position:absolute;inset:0 auto 0 0;width:0;background:var(--ink);border-radius:999px}
+.prog b{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--card)}
+.pick{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.seg{display:grid;grid-template-columns:1fr 1fr;padding:3px;gap:2px;background:var(--fill);border-radius:11px}
+.seg button{font:inherit;font-size:13px;font-weight:500;padding:5px 12px;border:none;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.opener{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.opener input{margin:0;accent-color:var(--ink)}
+.opener:has(input:checked){color:var(--ink);font-weight:600}
+@media (max-width:560px){
+  main{padding-top:28px}
+  .song{grid-template-columns:40px minmax(0,1fr);gap:10px 12px;padding:12px}
+  .play{width:40px;height:40px}
+  .pick{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Los 10 temas</h1>
+  <ol id="list"></ol>
+</main>
+<script>
+// one line per song, in the voice of the comments in the page
+const DESC = {
+  'Autopista': 'Motorik: pulso parejo y una melodía clara que se desliza',
+  'Amanecer': 'Un arpegio que se abre de a poco, de la calma al himno',
+  'Secuencia Berlín': 'Secuencia hipnótica con un filtro que respira',
+  'Carta a casa': 'Balada lenta, con una melodía que canta como una voz',
+  'Solo largo': 'Rock progresivo: acordes lentos y un solo largo',
+  'Horizonte': 'Himno que empuja, con bombo en negras y notas que vuelan',
+  'Costa oeste': 'G-funk lento; el que suena en la hora dorada',
+  'Volver a empezar': 'De la tristeza en menor a la luz en mayor',
+  'Filtro abierto': 'Un bajo que va abriendo el filtro',
+  'Funk de perilla': 'Funk setentoso con el filtro que salta'
+};
+const NEW = new Set(['Amanecer', 'Carta a casa', 'Horizonte', 'Volver a empezar']);
+const PASS = 256, VOL = .5;   // one pass of the song's 16 bars, in sixteenths; the page's own volume
+const KEY = 'escucha-temas';
+const $list = document.getElementById('list');
+const fmt = s => `${Math.floor(s/60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/* The engine: the configurator's own song list and synth, cut out of taller-model-d.html (from the song list to the
+   scheduler) and run here with a scheduler of its own that plays each song once and stops. */
+async function loadEngine(){
+  const src = await fetch('taller-model-d.html', {cache: 'no-store'}).then(r => r.text());
+  const a = src.indexOf('  const SONGS = ['), b = src.indexOf('  let ctx = null', a);
+  const c = src.indexOf('  function voice(', b), d = src.indexOf('  function tick(', c);
+  if ([a, b, c, d].some(x => x < 0)) throw new Error('No encontré la música dentro de taller-model-d.html.');
+  return new Function(`
+    const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+    const rep = (a, n) => Array.from({length: n}, () => a).flat();
+    ${src.slice(a, b)}
+    let ctx = null, master, meter, bass, lead, depth, echo, fb, noise;
+    let cur = 0, song = SONGS[0], STEP = 60 / song.bpm / 4, loops = 0, step = 0;
+    const show = () => {};
+    ${src.slice(c, d)}
+    return {SONGS, build, setSong, play, get ctx(){ return ctx; }, get master(){ return master; }, get STEP(){ return STEP; }};
+  `)();
+}
+
+let E, order = [], picks = {keep: {}, opener: null};
+let playing = -1, step = 0, nextT = 0, timer = 0, raf = 0, endT = 0;
+try { Object.assign(picks, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(picks)); } catch {} };
+window.choices = () => ({opener: picks.opener, stay: order.filter(s => picks.keep[s.title] !== false).map(s => s.title),
+  out: order.filter(s => picks.keep[s.title] === false).map(s => s.title)});
+
+function row(k){ return $list.children[k]; }
+function render(){
+  $list.innerHTML = '';
+  order.forEach((s, k) => {
+    const li = document.createElement('li'), secs = PASS * 60 / s.bpm / 4, keep = picks.keep[s.title] !== false;
+    li.className = 'song' + (keep ? '' : ' out');
+    li.innerHTML = `
+      <button class="play" type="button" aria-label="Escuchar ${s.title}">
+        <svg class="go" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.6v10.8L13 8z" fill="currentColor"/></svg>
+        <svg class="stop" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="1.6" fill="currentColor"/></svg>
+      </button>
+      <div>
+        <div class="top"><h2>${s.title}</h2>${NEW.has(s.title) ? '<span class="tag">Nuevo</span>' : ''}<span class="time">${fmt(secs)}</span></div>
+        <p class="desc">${DESC[s.title] || ''}</p>
+        <div class="prog" title="Saltar a este compás"><i></i><b style="left:25%"></b><b style="left:50%"></b><b style="left:75%"></b></div>
+      </div>
+      <div class="pick">
+        <div class="seg" role="group" aria-label="¿Se queda ${s.title}?">
+          <button type="button" data-keep="1" aria-pressed="${keep}">Va</button>
+          <button type="button" data-keep="0" aria-pressed="${!keep}">No va</button>
+        </div>
+        <label class="opener"><input type="radio" name="opener" ${picks.opener === s.title ? 'checked' : ''}> Abre la lista</label>
+      </div>`;
+    li.querySelector('.play').onclick = () => playing === k ? stop() : start(k, 0);
+    li.querySelector('.prog').onclick = e => {
+      const r = e.currentTarget.getBoundingClientRect();
+      start(k, Math.floor((e.clientX - r.left) / r.width * 16) * 16);   // from the start of the bar under the click
+    };
+    li.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+      picks.keep[s.title] = b.dataset.keep === '1'; save();
+      li.classList.toggle('out', !picks.keep[s.title]);
+      li.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    });
+    li.querySelector('.opener input').onchange = () => { picks.opener = s.title; save(); };
+    $list.appendChild(li);
+  });
+}
+
+// a fresh audio context per song, so nothing of the one before (pads, echoes) rings on under the next
+function start(k, from){
+  stop(true);
+  E.build();
+  const ctx = E.ctx, at = ctx.currentTime + .12;
+  E.setSong(E.SONGS.indexOf(order[k]), at);
+  playing = k; step = from; nextT = at; endT = 0;
+  E.master.gain.setValueAtTime(0, ctx.currentTime); E.master.gain.linearRampToValueAtTime(VOL, at + .3);
+  ctx.resume();
+  row(k).classList.add('on'); row(k).querySelector('.play').setAttribute('aria-label', `Detener ${order[k].title}`);
+  tick(); timer = setInterval(tick, 50);
+  if (!raf) raf = requestAnimationFrame(frame);
+}
+function tick(){
+  const ctx = E.ctx;
+  if (nextT < ctx.currentTime - .1) nextT = ctx.currentTime + .03;   // the tab stalled: skip ahead, don't burst
+  while (step < PASS && nextT < ctx.currentTime + .3){ E.play(step, nextT); nextT += E.STEP; step++; }
+  if (step >= PASS && !endT){   // the last bar is scheduled: let the echo ring two seconds, then the next song
+    endT = nextT + 2;
+    E.master.gain.setValueAtTime(VOL, nextT + .4); E.master.gain.linearRampToValueAtTime(0, endT);
+  }
+  if (endT && ctx.currentTime >= endT){
+    const k = playing; stop(true);
+    if (k + 1 < order.length) start(k + 1, 0); else stop();
+  }
+}
+function stop(quiet){
+  clearInterval(timer);
+  const k = playing; playing = -1;
+  if (k >= 0){
+    const li = row(k); li.classList.remove('on');
+    li.querySelector('.play').setAttribute('aria-label', `Escuchar ${order[k].title}`);
+    li.querySelector('.prog i').style.width = '0';
+    li.querySelector('.time').textContent = fmt(PASS * 60 / order[k].bpm / 4);
+  }
+  const ctx = E && E.ctx;
+  if (ctx && ctx.state !== 'closed' && !ctx.closing){
+    ctx.closing = true;
+    const g = E.master.gain, now = ctx.currentTime;
+    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(0, now + .08);
+    setTimeout(() => ctx.close().catch(() => {}), quiet ? 120 : 150);
+  }
+}
+function frame(){
+  raf = 0;
+  if (playing < 0) return;
+  const ctx = E.ctx, pos = Math.max(0, Math.min(PASS, step - (nextT - ctx.currentTime) / E.STEP));
+  const li = row(playing), s = order[playing], total = PASS * 60 / s.bpm / 4;
+  li.querySelector('.prog i').style.width = (pos / PASS * 100) + '%';
+  li.querySelector('.time').textContent = `${fmt(pos * E.STEP)} / ${fmt(total)}`;
+  raf = requestAnimationFrame(frame);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && playing >= 0) stop(); });
+
+loadEngine().then(engine => {
+  E = engine;
+  // in the order the page plays them: from the song that opens the playlist today (Autopista) around the list
+  const first = Math.max(0, E.SONGS.findIndex(s => s.title === 'Autopista'));
+  order = [...E.SONGS.slice(first), ...E.SONGS.slice(0, first)];
+  if (!order.some(s => s.title === picks.opener)) picks.opener = order[0].title;
+  render();
+}).catch(e => { $list.innerHTML = `<li class="err">${e.message}</li>`; });
+</script>
+</body>
+</html>

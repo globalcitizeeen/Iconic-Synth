@@ -1,0 +1,390 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Lab atmósfera</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+<style>
+:root{--ink:#16161a;--muted:#6b6b74;--glass:rgba(255,255,255,.82)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#f2f2f4;font:15px/1.5 Inter,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+canvas{display:block;width:100vw;height:100vh;touch-action:none}
+.bar{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:999px;background:var(--glass);backdrop-filter:blur(16px);box-shadow:0 10px 30px rgba(0,0,0,.12),0 0 0 1px rgba(0,0,0,.05);white-space:nowrap}
+.bar button{font:inherit;font-size:14px;border:none;background:transparent;color:var(--muted);padding:8px 16px;border-radius:999px;cursor:pointer}
+.bar button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.bar .sep{width:1px;background:rgba(0,0,0,.1);margin:6px 4px}
+#load{position:fixed;inset:0;display:grid;place-items:center;color:var(--muted)}
+</style>
+<div id="load">Cargando modelo…</div>
+<div class="bar">
+  <button data-mood="0" aria-pressed="true">Estudio</button>
+  <button data-mood="1" aria-pressed="false">Hora dorada</button>
+  <span class="sep"></span>
+  <button data-m="madera" aria-pressed="true">Madera</button>
+  <button data-m="oro" aria-pressed="false">Oro</button>
+  <button data-m="cromo" aria-pressed="false">Cromo</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {Reflector} from 'three/addons/objects/Reflector.js';
+
+async function loadModel(loader, url){
+  const json = await (await fetch(url)).json();
+  const bufs = json.buffers || [];
+  if (bufs.length !== 1 || typeof bufs[0].uri !== 'string' || !bufs[0].uri.startsWith('data:')) return loader.parseAsync(JSON.stringify(json), '');
+  const raw = atob(bufs[0].uri.slice(bufs[0].uri.indexOf(',') + 1)), bin = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bin[i] = raw.charCodeAt(i);
+  delete bufs[0].uri; bufs[0].byteLength = bin.length;
+  const js = new TextEncoder().encode(JSON.stringify(json));
+  const jsLen = Math.ceil(js.length/4)*4, binLen = Math.ceil(bin.length/4)*4, total = 28 + jsLen + binLen;
+  const out = new ArrayBuffer(total), dv = new DataView(out), u8 = new Uint8Array(out);
+  dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+  dv.setUint32(12, jsLen, true); dv.setUint32(16, 0x4E4F534A, true); u8.set(js, 20); u8.fill(0x20, 20 + js.length, 20 + jsLen);
+  const o = 20 + jsLen; dv.setUint32(o, binLen, true); dv.setUint32(o + 4, 0x004E4942, true); u8.set(bin, o + 8);
+  return loader.parseAsync(out, '');
+}
+
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.setClearColor(0, 0);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .95;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+const pmrem = new THREE.PMREMGenerator(renderer);
+const scene = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(28, 16/10, 1, 2000);
+camera.position.set(0, 48, 122);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 12, 0); controls.enableDamping = true; controls.enablePan = false;
+controls.minDistance = 40; controls.maxDistance = 220; controls.maxPolarAngle = Math.PI*.47;
+controls.minAzimuthAngle = -1; controls.maxAzimuthAngle = 1; controls.update();
+
+/* ---------- la luz de estudio que ya está en el configurador ---------- */
+// el entorno de reflejos se recalcula en la transición: los paneles del estudio se apagan y aparece la ventana con sol,
+// así los metales reflejan la ventana en la hora dorada
+const ENV = {scene:new THREE.Scene(), studio:[], win:null, domeMat:null, rt:null};
+{
+  const env = ENV.scene;
+  const dome = new THREE.SphereGeometry(100, 48, 24), col = [], p = dome.attributes.position;
+  const lo = new THREE.Color(.42,.42,.44), mid = new THREE.Color(.05,.05,.055), hi = new THREE.Color(.02,.02,.022), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++){ const y = p.getY(i)/100; if (y < 0) c.copy(mid).lerp(lo, Math.min(1, -y*2.2)); else c.copy(mid).lerp(hi, y); col.push(c.r, c.g, c.b); }
+  dome.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  ENV.domeMat = new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.BackSide});
+  env.add(new THREE.Mesh(dome, ENV.domeMat));
+  const panel = (w, h, pos, look, k, tint = 0xffffff) => {
+    const base = new THREE.Color(tint).multiplyScalar(k);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({color:base.clone(), side:THREE.DoubleSide}));
+    m.position.set(...pos); m.lookAt(...look); env.add(m); ENV.studio.push({m, base});
+  };
+  panel(70, 34, [0, 80, 18], [0,0,0], 5.5); panel(9, 90, [-72, 22, -22], [0,10,0], 9); panel(9, 90, [70, 20, 34], [0,10,0], 7);
+  panel(110, 6, [0, 46, -70], [0,0,0], 10); panel(60, 14, [0, -6, 78], [0,20,0], 1.6, 0xffd9b0);
+}
+function addEnvWindow(tex, dir){
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(46, 46), new THREE.MeshBasicMaterial({map:tex, color:new THREE.Color(0xffb066).multiplyScalar(0), side:THREE.DoubleSide}));
+  m.position.copy(dir).normalize().multiplyScalar(80); m.lookAt(0, 0, 0); ENV.scene.add(m); ENV.win = m;
+}
+let envK = -1;
+function rebuildEnv(k){
+  if (Math.abs(k - envK) < .02 && !(k === 0 || k === 1) || k === envK) return;
+  envK = k;
+  ENV.studio.forEach(({m, base}) => m.material.color.copy(base).multiplyScalar(1 - .96*k));
+  ENV.domeMat.color.setScalar(1 - .8*k);
+  if (ENV.win) ENV.win.material.color.set(0xffb066).multiplyScalar(26*k);
+  const old = ENV.rt; ENV.rt = pmrem.fromScene(ENV.scene, 0); scene.environment = ENV.rt.texture; if (old) old.dispose();
+}
+const key = new THREE.DirectionalLight(0xffffff, 2.1);
+key.position.set(40, 85, 55); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, {left:-60, right:60, top:60, bottom:-60, near:10, far:260});
+key.shadow.bias = -.0004; key.shadow.normalBias = .03; key.shadow.radius = 4; scene.add(key);
+const fill = new THREE.DirectionalLight(0xfff1e0, .55); fill.position.set(-60, 30, 40); scene.add(fill);
+const hemi = new THREE.HemisphereLight(0xffffff, 0xe4e4e8, 1.15); scene.add(hemi);
+
+const stage = new THREE.Group(); scene.add(stage);
+const cycMat = new THREE.MeshStandardMaterial({color:'#e6e6ea', roughness:.95, envMapIntensity:.35, transparent:true, depthWrite:false, side:THREE.DoubleSide});
+cycMat.onBeforeCompile = s => {
+  s.vertexShader = 'varying vec3 vCycW;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvCycW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  s.fragmentShader = 'varying vec3 vCycW;\n' + s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a *= (1.0 - smoothstep(200.0, 420.0, length(vCycW.xz))) * (1.0 - smoothstep(200.0, 420.0, vCycW.y));');
+};
+let halo;
+{
+  const W = 1000, R = 70, zWall = -95, prof = [], pos = [], idx = [];
+  for (let z = 460; z > zWall + R; z -= 20) prof.push([z, 0]);
+  for (let i = 0; i <= 24; i++){ const a = i/24*Math.PI/2; prof.push([zWall + R - Math.sin(a)*R, R - Math.cos(a)*R]); }
+  for (let y = R + 20; y <= 460; y += 25) prof.push([zWall, y]);
+  prof.forEach(([z, y]) => pos.push(-W/2, y, z, W/2, y, z));
+  for (let i = 0; i < prof.length - 1; i++){ const a = i*2; idx.push(a, a+1, a+2, a+1, a+3, a+2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const cyc = new THREE.Mesh(g, cycMat); cyc.receiveShadow = true; cyc.renderOrder = -3; stage.add(cyc);
+  halo = new THREE.SpotLight(0xfff1df, 1.6, 0, .75, 1, 0);
+  halo.position.set(0, 6, -40); halo.target.position.set(0, 120, -95); stage.add(halo, halo.target);
+}
+const contact = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d');
+  const g = c.createRadialGradient(128,128,10,128,128,128); g.addColorStop(0,'rgba(0,0,0,.55)'); g.addColorStop(1,'rgba(0,0,0,0)');
+  c.fillStyle = g; c.fillRect(0,0,256,256);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(104, 62), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv), transparent:true, depthWrite:false}));
+  m.rotation.x = -Math.PI/2; m.position.y = .03; m.renderOrder = -1; scene.add(m); return m;
+})();
+const mirror = new Reflector(new THREE.PlaneGeometry(900, 900), {
+  textureWidth: 1024, textureHeight: 1024, clipBias: .003,
+  shader: {
+    name: 'FloorReflection',
+    uniforms: {color:{value:null}, tDiffuse:{value:null}, textureMatrix:{value:null}, uStrength:{value:.13}, uBox:{value:new THREE.Vector4(0, 0, 45, 25)}, uFade:{value:12}, uTexel:{value:new THREE.Vector2(1/1024, 1/1024)}},
+    vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW;
+      void main(){ vUv = textureMatrix * vec4(position, 1.0); vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float uStrength; uniform vec4 uBox; uniform float uFade; uniform vec2 uTexel; varying vec4 vUv; varying vec3 vW;
+      void main(){
+        vec2 uv = vUv.xy / vUv.w;
+        float dist = length(max(abs(vW.xz - uBox.xy) - uBox.zw, 0.0));
+        float fade = pow(1.0 - smoothstep(0.0, uFade, dist), 1.6);
+        float b = 1.0 + dist * .35;
+        vec4 c = vec4(0.0);
+        for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) c += texture2D(tDiffuse, uv + vec2(float(i), float(j)) * uTexel * b);
+        c /= 25.0;
+        gl_FragColor = vec4(c.rgb / max(c.a, 1e-4), c.a * uStrength * fade);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  }
+});
+mirror.rotation.x = -Math.PI/2; mirror.position.y = .015; mirror.renderOrder = -2;
+Object.assign(mirror.material, {transparent:true, depthWrite:false});
+const fx = [];   // atmosphere objects the mirror pass should skip
+{
+  const draw = mirror.onBeforeRender;
+  mirror.onBeforeRender = function(r, s, cam){
+    stage.visible = contact.visible = false; fx.forEach(o => o.visible = false);
+    const au = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
+    draw.call(this, r, s, cam);
+    stage.visible = contact.visible = true; fx.forEach(o => o.visible = true); r.shadowMap.autoUpdate = au;
+  };
+}
+scene.add(mirror);
+scene.onBeforeRender = (r, s, cam) => {
+  if (!stage.visible) return;
+  stage.rotation.y = Math.atan2(cam.position.x - controls.target.x, cam.position.z - controls.target.z) * (1 - moodK);   // en la hora dorada la habitación queda quieta: el sol entra por una ventana fija
+  stage.updateMatrixWorld(true);
+};
+
+/* ---------- ATMÓSFERA: hora dorada ---------- */
+// sol bajo y cálido entrando por una ventana con persiana: la luz proyecta la imagen de la ventana
+const SUN_POS = new THREE.Vector3(-170, 78, 150), SUN_TGT = new THREE.Vector3(14, 20, -46), SUN_ANG = .34;
+const blinds = (() => {
+  const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d');
+  c.fillStyle = '#000'; c.fillRect(0, 0, S, S);
+  c.filter = 'blur(5px)';
+  const x0 = S*.16, y0 = S*.12, w = S*.68, h = S*.76, mull = S*.035;
+  const slats = 17, pitch = h/slats;
+  for (let i = 0; i < slats; i++){                 // listones de la persiana: rendijas de luz
+    const y = y0 + i*pitch + pitch*.46;
+    c.fillStyle = '#fff'; c.fillRect(x0, y, w, pitch*.5);
+  }
+  c.filter = 'none';
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const sun = new THREE.SpotLight(0xffb066, 0, 0, SUN_ANG, .08, 0);
+sun.position.copy(SUN_POS); sun.target.position.copy(SUN_TGT); sun.map = blinds;
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0003; sun.shadow.normalBias = .04; sun.shadow.radius = 3;
+sun.shadow.camera.near = 60; sun.shadow.camera.far = 600;
+scene.add(sun, sun.target);
+addEnvWindow(blinds, SUN_POS);
+
+// polvo flotando: solo brilla dentro del haz
+const dust = (() => {
+  const N = 2200, pos = new Float32Array(N*3), seed = new Float32Array(N);
+  for (let i = 0; i < N; i++){
+    pos[i*3] = -90 + Math.random()*170; pos[i*3+1] = Math.random()*95; pos[i*3+2] = -90 + Math.random()*150;
+    seed[i] = Math.random();
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+  const m = new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+    uniforms:{uTime:{value:0}, uAmt:{value:0}, uOrigin:{value:SUN_POS}, uDir:{value:SUN_TGT.clone().sub(SUN_POS).normalize()}, uCos:{value:Math.cos(SUN_ANG)}, uScale:{value:600}, uColor:{value:new THREE.Color(1, .78, .52)}, uBlinds:{value:blinds}, uSunMat:{value:new THREE.Matrix4()}},
+    vertexShader: `attribute float aSeed; uniform float uTime, uAmt, uCos, uScale; uniform vec3 uOrigin, uDir; uniform mat4 uSunMat; uniform sampler2D uBlinds; varying float vA;
+      void main(){
+        vec3 p = position;
+        float t = uTime * (.08 + aSeed * .12);
+        p += vec3(sin(t + aSeed*40.0) * 6.0, sin(t*.7 + aSeed*13.0) * 4.0 + mod(uTime*(.6+aSeed), 95.0) * .0, cos(t*.9 + aSeed*21.0) * 6.0);
+        float inBeam = smoothstep(uCos, uCos + .012, dot(normalize(p - uOrigin), uDir));
+        vec4 sp = uSunMat * vec4(p, 1.0); vec2 suv = sp.xy / sp.w * .5 + .5;
+        float lit = texture2D(uBlinds, suv).r;
+        float tw = .55 + .45 * sin(uTime * (1.0 + aSeed * 2.0) + aSeed * 50.0);
+        vA = uAmt * inBeam * lit * tw * (.25 + .75 * aSeed);
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = (.12 + aSeed * .22) * uScale / -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `uniform vec3 uColor; varying float vA;
+      void main(){ float r = length(gl_PointCoord - .5); float a = smoothstep(.5, .0, r) * vA; if (a < .003) discard; gl_FragColor = vec4(uColor * a, a); }`
+  });
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; scene.add(pts); fx.push(pts); return pts;
+})();
+
+// el haz en el aire: un cono muy tenue con la misma persiana adentro
+const beam = (() => {
+  const L = SUN_POS.distanceTo(SUN_TGT) * 1.05, Rr = Math.tan(SUN_ANG) * L;
+  const g = new THREE.ConeGeometry(Rr, L, 64, 1, true); g.translate(0, -L/2, 0); g.rotateX(-Math.PI/2);
+  const m = new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide,
+    uniforms:{uAmt:{value:0}, uColor:{value:new THREE.Color(1, .72, .42)}, uBlinds:{value:blinds}, uSunMat:{value:new THREE.Matrix4()}, uOrigin:{value:SUN_POS}, uLen:{value:L}},
+    vertexShader: `varying vec3 vW; varying vec3 vN; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: `uniform float uAmt, uLen; uniform vec3 uColor, uOrigin; uniform sampler2D uBlinds; uniform mat4 uSunMat; varying vec3 vW; varying vec3 vN;
+      void main(){
+        vec3 v = normalize(cameraPosition - vW);
+        float face = pow(abs(dot(normalize(vN), v)), 2.5);
+        vec4 sp = uSunMat * vec4(vW, 1.0); vec2 suv = sp.xy / sp.w * .5 + .5;
+        float lit = texture2D(uBlinds, suv).r;
+        float along = distance(vW, uOrigin) / uLen;
+        float a = uAmt * .055 * face * lit * smoothstep(.15, .55, along) * (1.0 - smoothstep(.85, 1.0, along));
+        gl_FragColor = vec4(uColor * a, a);
+      }`
+  });
+  const mesh = new THREE.Mesh(g, m); mesh.position.copy(SUN_POS); mesh.lookAt(SUN_TGT); mesh.renderOrder = 5;
+  scene.add(mesh); fx.push(mesh); return mesh;
+})();
+// matriz de proyección del sol, para que el polvo y el haz respeten las rendijas de la persiana
+const sunCam = new THREE.PerspectiveCamera(SUN_ANG * 2 * 180/Math.PI, 1, 1, 1000);
+sunCam.position.copy(SUN_POS); sunCam.lookAt(SUN_TGT); sunCam.updateMatrixWorld(); sunCam.updateProjectionMatrix();
+const sunMat = new THREE.Matrix4().multiplyMatrices(sunCam.projectionMatrix, sunCam.matrixWorldInverse);
+dust.material.uniforms.uSunMat.value.copy(sunMat); beam.material.uniforms.uSunMat.value.copy(sunMat);
+
+/* ---------- materiales ---------- */
+const woodTex = (() => {
+  const W = 1024, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+  c.fillStyle = '#4a2c18'; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 420; i++){
+    const y0 = Math.random()*H, amp = 2 + Math.random()*7, f = .002 + Math.random()*.006, ph = Math.random()*9;
+    const l = Math.random(); c.strokeStyle = l < .5 ? `rgba(28,14,6,${.15 + Math.random()*.35})` : `rgba(140,88,48,${.08 + Math.random()*.22})`;
+    c.lineWidth = .6 + Math.random()*2.2; c.beginPath();
+    for (let x = 0; x <= W; x += 8){ const y = y0 + Math.sin(x*f + ph)*amp + Math.sin(x*f*3.1 + ph*2)*amp*.3; x ? c.lineTo(x, y) : c.moveTo(x, y); }
+    c.stroke();
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1/60, 1/15); t.anisotropy = 8; return t;
+})();
+const CASE = {
+  madera: () => new THREE.MeshPhysicalMaterial({color:'#ffffff', map:woodTex, roughness:.42, clearcoat:.55, clearcoatRoughness:.22}),
+  oro:    () => new THREE.MeshPhysicalMaterial({color:'#e8b85a', metalness:1, roughness:.14, clearcoat:.3, clearcoatRoughness:.1}),
+  cromo:  () => new THREE.MeshPhysicalMaterial({color:'#f4f4f6', metalness:1, roughness:.06})
+};
+const FIXED = {
+  panel: new THREE.MeshPhysicalMaterial({color:'#17171a', roughness:.55, metalness:.3}),
+  panelCase: new THREE.MeshPhysicalMaterial({color:'#c9cbd0', metalness:1, roughness:.3}),
+  knob: new THREE.MeshPhysicalMaterial({color:'#0e0e10', roughness:.45, clearcoat:.3, clearcoatRoughness:.3}),
+  cap: new THREE.MeshPhysicalMaterial({color:'#d2d3d6', roughness:.28, metalness:.85, clearcoat:.3}),
+  pointer: new THREE.MeshPhysicalMaterial({color:'#f2f2f2', roughness:.5}),
+  dark: new THREE.MeshPhysicalMaterial({color:'#121214', roughness:.35, clearcoat:.6}),
+  keysW: new THREE.MeshPhysicalMaterial({color:'#f1ece0', roughness:.32, clearcoat:.4, clearcoatRoughness:.2}),
+  keysB: new THREE.MeshPhysicalMaterial({color:'#121212', roughness:.3, clearcoat:.7, clearcoatRoughness:.15})
+};
+const CASE_ZONES = new Set(['cheeks','rail','body','nameboard','trim']);
+const caseMeshes = [];
+let caseMat = CASE.madera();
+
+let gltf;
+try { gltf = await loadModel(new GLTFLoader(), 'model-d.json'); }
+catch (e){ document.getElementById('load').textContent = 'No se pudo cargar el modelo: ' + e.message; throw e; }
+document.getElementById('load').remove();
+gltf.scene.traverse(o => {
+  if (!o.isMesh) return;
+  o.castShadow = o.receiveShadow = true;
+  const mn = (o.material && o.material.name) || '';
+  if (o.name === 'legend_panel' || o.name === 'legend_wheels' || o.name === 'name_plate'){ o.visible = false; return; }
+  const z = mn.startsWith('zone_') ? mn.slice(5) : '';
+  if (CASE_ZONES.has(z)){ o.material = caseMat; caseMeshes.push(o); }
+  else if (z === 'panel' || z === 'panelCase' || z === 'knob' || z === 'cap' || z === 'pointer') o.material = FIXED[z];
+  else if (z === 'rockerA' || z === 'rockerB' || z === 'wheels') o.material = FIXED.dark;
+  else if (mn === 'fixed_white_key') o.material = FIXED.keysW;
+  else if (mn === 'fixed_black_key') o.material = FIXED.keysB;
+  else if (o.material) o.material.envMapIntensity = .6;
+});
+const root = gltf.scene.getObjectByName('ModelD') || gltf.scene; root.scale.setScalar(1); root.position.y = .4;
+scene.add(gltf.scene);
+gltf.scene.updateMatrixWorld(true);
+const bb = new THREE.Box3().setFromObject(gltf.scene);
+mirror.material.uniforms.uBox.value.set((bb.min.x + bb.max.x)/2, (bb.min.z + bb.max.z)/2, (bb.max.x - bb.min.x)/2, (bb.max.z - bb.min.z)/2);
+
+// un solo cable, enchufado atrás, que cae al piso y se va fuera de cuadro
+const cable = (() => {
+  const jacks = gltf.scene.getObjectByName('rear_jacks');
+  const jb = jacks ? new THREE.Box3().setFromObject(jacks) : new THREE.Box3(new THREE.Vector3(20, 8, bb.min.z), new THREE.Vector3(30, 12, bb.min.z));
+  const start = new THREE.Vector3(jb.max.x - 1.5, (jb.min.y + jb.max.y)/2, jb.min.z);
+  const back = bb.min.z, right = bb.max.x, fl = .5;
+  const pts = [
+    start,
+    start.clone().add(new THREE.Vector3(0, 0, -6)),
+    new THREE.Vector3(start.x + 6, 3, back - 14),
+    new THREE.Vector3(right + 10, fl, back - 8),
+    new THREE.Vector3(right + 16, fl, bb.max.z - 6),
+    new THREE.Vector3(right + 6, fl, bb.max.z + 16),
+    new THREE.Vector3(right + 26, fl, bb.max.z + 34),
+    new THREE.Vector3(right + 70, fl, bb.max.z + 40),
+    new THREE.Vector3(right + 240, fl, bb.max.z + 70)
+  ];
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+  const mat = new THREE.MeshPhysicalMaterial({color:'#0d0d0f', roughness:.42, clearcoat:.4, clearcoatRoughness:.4});
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 400, .42, 14, false), mat);
+  tube.castShadow = tube.receiveShadow = true;
+  const plug = new THREE.Mesh(new THREE.CylinderGeometry(.75, .75, 4.2, 24), new THREE.MeshPhysicalMaterial({color:'#d8d9dc', metalness:1, roughness:.18}));
+  plug.rotation.x = Math.PI/2; plug.position.copy(start).add(new THREE.Vector3(0, 0, -2.1)); plug.castShadow = true;
+  const g = new THREE.Group(); g.add(tube, plug); scene.add(g); return g;
+})();
+
+/* ---------- cambio de ánimo: interpolación entre Estudio y Hora dorada ---------- */
+const A = {key:2.1, fill:.55, hemi:1.15, halo:1.6, sun:0, env:1, cycEnv:.35, exp:.95, dust:0, beam:0, fillCol:new THREE.Color(0xfff1e0), hemiSky:new THREE.Color(0xffffff), hemiGnd:new THREE.Color(0xe4e4e8), haloCol:new THREE.Color(0xfff1df), cyc:new THREE.Color('#e6e6ea'), bg:new THREE.Color('#f2f2f4')};
+const B = {key:0, fill:.08, hemi:.14, halo:.12, sun:5.6, env:1, cycEnv:.2, exp:1.0, dust:1, beam:1, fillCol:new THREE.Color(0x9fb3ff), hemiSky:new THREE.Color(0x9aaed6), hemiGnd:new THREE.Color(0x3a2e26), haloCol:new THREE.Color(0xffc08a), cyc:new THREE.Color('#d9cbbd'), bg:new THREE.Color('#2a2421')};
+const envMats = new Set();
+const collectEnv = () => { envMats.clear(); scene.traverse(o => { if (o.isMesh && o.material && 'envMapIntensity' in o.material && o.material !== cycMat){ if (o.material.userData.env0 === undefined) o.material.userData.env0 = o.material.envMapIntensity; envMats.add(o.material); } }); };
+collectEnv();
+let mood = 0, moodTo = 0; var moodK = 0;
+const tmp = new THREE.Color();
+function applyMood(k){
+  moodK = k;
+  const L = (a, b) => a + (b - a)*k;
+  key.intensity = L(A.key, B.key); fill.intensity = L(A.fill, B.fill); hemi.intensity = L(A.hemi, B.hemi);
+  halo.intensity = L(A.halo, B.halo); sun.intensity = L(A.sun, B.sun);
+  renderer.toneMappingExposure = L(A.exp, B.exp);
+  fill.color.copy(A.fillCol).lerp(B.fillCol, k); hemi.color.copy(A.hemiSky).lerp(B.hemiSky, k); hemi.groundColor.copy(A.hemiGnd).lerp(B.hemiGnd, k);
+  halo.color.copy(A.haloCol).lerp(B.haloCol, k); cycMat.color.copy(A.cyc).lerp(B.cyc, k);
+  envMats.forEach(m => m.envMapIntensity = m.userData.env0 * L(A.env, B.env)); cycMat.envMapIntensity = L(A.cycEnv, B.cycEnv);
+  dust.material.uniforms.uAmt.value = L(A.dust, B.dust); beam.material.uniforms.uAmt.value = L(A.beam, B.beam);
+  document.body.style.background = '#' + tmp.copy(A.bg).lerp(B.bg, k).getHexString();
+  rebuildEnv(k);
+}
+applyMood(0);
+
+document.querySelectorAll('[data-mood]').forEach(b => b.onclick = () => {
+  moodTo = +b.dataset.mood;
+  document.querySelectorAll('[data-mood]').forEach(x => x.setAttribute('aria-pressed', x === b));
+});
+document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
+  caseMat = CASE[b.dataset.m]();
+  caseMeshes.forEach(o => o.material = caseMat);
+  collectEnv(); applyMood(mood);
+  document.querySelectorAll('[data-m]').forEach(x => x.setAttribute('aria-pressed', x === b));
+});
+
+const HALF_TAN = Math.tan(28*Math.PI/360)*1.6;
+const resize = () => {
+  renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth/innerHeight;
+  camera.fov = camera.aspect >= 1.6 ? 28 : 2*Math.atan(HALF_TAN/camera.aspect)*180/Math.PI; camera.updateProjectionMatrix();
+  dust.material.uniforms.uScale.value = innerHeight * renderer.getPixelRatio() / (2*Math.tan(camera.fov*Math.PI/360));
+};
+addEventListener('resize', resize); resize();
+
+let last = performance.now();
+renderer.setAnimationLoop(now => {
+  const dt = Math.min(.05, (now - last)/1000); last = now;
+  if (mood !== moodTo){ const s = Math.sign(moodTo - mood); mood = Math.min(1, Math.max(0, mood + s*dt/1.6)); const e = mood < .5 ? 2*mood*mood : 1 - Math.pow(-2*mood + 2, 2)/2; applyMood(e); }
+  dust.material.uniforms.uTime.value = now/1000;
+  controls.update();
+  renderer.render(scene, camera);
+});
+window.__lab = {setMood(v){ mood = moodTo = v; applyMood(v); }, scene, sun, gltf, THREE};
+</script>

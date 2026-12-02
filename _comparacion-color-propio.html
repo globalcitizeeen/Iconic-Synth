@@ -1,0 +1,258 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Color propio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Three ways to pick a color of one's own inside the Color panel, each a working copy of that panel over the
+   instrument: the same glass, the same 8-column palette, the wheel as its last circle. Tap the wheel to try one. */
+:root{--ink:#111113;--muted:#6e6e76;--faint:#a1a1aa;--surface:rgba(255,255,255,.7);--surface-2:rgba(16,16,20,.05);--surface-3:rgba(16,16,20,.09);
+  --hair:inset 0 0 0 1px rgba(0,0,0,.14);--sans:"Inter",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01"}
+main{max-width:660px;margin:0 auto;padding:36px 16px 72px;display:grid;gap:44px}
+header h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.02em}
+header p{margin:4px 0 0;color:var(--muted);font-size:14px}
+section h2{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
+section > p{margin:2px 0 12px;color:var(--muted);font-size:14px;text-wrap:pretty}
+.n{display:inline-grid;place-items:center;width:22px;height:22px;margin-right:8px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;vertical-align:1px}
+
+/* the stage: the instrument in the chosen color, the panel half over its keys so the glass shows */
+.stage{--c:#ad6a33;position:relative;border-radius:22px;background:radial-gradient(130% 100% at 50% 0%,#f8f6f2,#e4e0d8);padding:26px 14px 14px;overflow:hidden}
+.synth{display:block;width:84%;height:auto;margin:0 auto -34px;filter:drop-shadow(0 14px 18px rgba(40,30,20,.18))}
+.synth .case{fill:var(--c);transition:fill .25s}
+.pop{position:relative;padding:20px;border-radius:24px;display:flex;flex-direction:column;gap:14px;background:rgba(255,255,255,.52);
+  backdrop-filter:blur(32px) saturate(1.7);-webkit-backdrop-filter:blur(32px) saturate(1.7);box-shadow:0 10px 30px rgba(16,16,20,.10),0 1px 3px rgba(16,16,20,.08)}
+.head{display:flex;align-items:center;gap:12px;min-height:28px}
+.pop-title{margin:0;flex:1;font-size:15px;font-weight:600;letter-spacing:-.01em}
+.pop-title b{font-weight:500;font-size:14px;letter-spacing:0;color:var(--muted);margin-left:8px}
+/* back to the palette: four dots, the grid it returns to */
+.back{flex:none;width:32px;height:32px;display:grid;place-items:center;border:none;border-radius:10px;background:transparent;color:var(--ink);cursor:pointer;transition:background .15s}
+.back:hover{background:var(--surface-2)}
+.back svg{width:16px;height:16px}
+.pop:not([data-view="pick"]) .back{visibility:hidden}
+
+.swatches{display:grid;grid-template-columns:repeat(8,1fr);gap:12px}
+.sw-list{display:contents}
+.sw{width:100%;max-width:56px;aspect-ratio:1;justify-self:center;border-radius:50%;border:none;cursor:pointer;box-shadow:var(--hair);padding:0;transition:transform .15s,box-shadow .15s}
+.sw:hover{transform:scale(1.12)}
+.sw[aria-pressed="true"]{box-shadow:var(--hair),0 0 0 2px #fff,0 0 0 3.5px var(--ink)}
+.sw-custom{--wheel:conic-gradient(from 200deg,#c2221f,#ff5a1f,#f5dc1e,#9ccf1f,#14b5ad,#1a3cc4,#e3197c,#f4a3c4,#c2221f);background:var(--wheel)}
+.sw-custom.on{background:radial-gradient(closest-side,var(--c) 0 70%,#fff 71% 78%,transparent 79%),var(--wheel);box-shadow:var(--hair),0 0 0 2px #fff,0 0 0 3.5px var(--ink)}
+.pop[data-view="pick"] .swatches{display:none}
+.picker{display:none}
+.pop[data-view="pick"] .picker{display:grid;animation:in .5s cubic-bezier(.32,.72,0,1) backwards}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+
+/* the filled bars of the Textura panel, with a thin strip at the foot painting the way the bar goes */
+.slider{--f:.5;position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;height:38px;padding:0 16px;border-radius:12px;background:var(--surface-2);
+  font-size:13px;overflow:hidden;cursor:pointer;-webkit-user-select:none;user-select:none;transition:background .15s}
+.slider::before{content:"";position:absolute;left:0;top:0;bottom:0;width:calc(var(--f)*100%);background:color-mix(in srgb,var(--ink) 11%,transparent);pointer-events:none}
+.slider::after{content:"";position:absolute;top:10px;bottom:10px;width:3px;border-radius:2px;background:var(--ink);left:max(6px,calc(var(--f)*100% - 9px));pointer-events:none}
+.slider span,.slider output{position:relative;z-index:1;pointer-events:none;white-space:nowrap}
+.slider span{font-weight:500}
+.slider output{font-variant-numeric:tabular-nums}
+.slider .strip{position:absolute;left:0;right:0;bottom:0;height:5px;pointer-events:none}
+.slider input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.slider:hover{background:var(--surface-3)}
+.slider:has(input:focus-visible){box-shadow:0 0 0 2px var(--ink)}
+
+/* 1 · three bars */
+.bars{gap:8px;padding-top:2px}
+
+/* 2 · the wheel grows into a disc: hue around, saturation toward the middle; light on a bar under it */
+.wheel{gap:16px;justify-items:center}
+.disc{position:relative;width:min(232px,100%);aspect-ratio:1;border-radius:50%;box-shadow:var(--hair);touch-action:none;cursor:crosshair}
+.dot{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px #fff,0 1px 6px rgba(0,0,0,.35);pointer-events:none}
+.wheel .slider{width:100%}
+
+/* 3 · the palette turns into shades of the last color chosen in it: lighter to the right, quieter downward */
+.shades{grid-template-columns:repeat(8,1fr);gap:12px}
+</style></head><body><main>
+<header>
+  <h1>Color propio</h1>
+  <p>Tres formas de reemplazar el selector del navegador. Tocá la rueda (el último círculo) en cada una.</p>
+</header>
+
+<section>
+  <h2><span class="n">1</span>Tres barras</h2>
+  <p>La grilla se cambia por Tono, Saturación y Luz, con las mismas barras llenas de Textura.</p>
+  <div class="demo" data-kind="bars"></div>
+</section>
+<section>
+  <h2><span class="n">2</span>La rueda crece</h2>
+  <p>El círculo de la rueda se agranda hasta ser el selector: un disco para el tono y la saturación, y una barra de Luz.</p>
+  <div class="demo" data-kind="wheel"></div>
+</section>
+<section>
+  <h2><span class="n">3</span>Afinar desde la paleta</h2>
+  <p>La grilla se vuelve 32 variaciones del último color elegido. Más claro hacia la derecha, más apagado hacia abajo.</p>
+  <div class="demo" data-kind="shades"></div>
+</section>
+
+<template id="tpl">
+  <div class="stage">
+    <svg class="synth" viewBox="0 0 400 168" aria-hidden="true">
+      <rect class="case" x="36" y="4" width="328" height="10" rx="3"/>
+      <rect x="40" y="12" width="320" height="64" rx="2" fill="#1c1d20"/>
+      <g fill="#e9e6df">
+        <circle cx="70" cy="34" r="5"/><circle cx="92" cy="34" r="5"/><circle cx="114" cy="34" r="5"/><circle cx="150" cy="34" r="5"/><circle cx="172" cy="34" r="5"/>
+        <circle cx="208" cy="34" r="5"/><circle cx="230" cy="34" r="5"/><circle cx="252" cy="34" r="5"/><circle cx="290" cy="34" r="5"/><circle cx="330" cy="34" r="5"/>
+        <circle cx="70" cy="58" r="5"/><circle cx="92" cy="58" r="5"/><circle cx="150" cy="58" r="5"/><circle cx="172" cy="58" r="5"/><circle cx="208" cy="58" r="5"/>
+        <circle cx="252" cy="58" r="5"/><circle cx="290" cy="58" r="5"/><circle cx="330" cy="58" r="5"/>
+      </g>
+      <rect x="128" y="27" width="8" height="14" rx="1.5" fill="#ee7a33"/><rect x="128" y="51" width="8" height="14" rx="1.5" fill="#86bccb"/>
+      <rect class="case" x="16" y="70" width="26" height="90" rx="6"/>
+      <rect class="case" x="358" y="70" width="26" height="90" rx="6"/>
+      <rect class="case" x="16" y="128" width="368" height="34" rx="6"/>
+      <rect x="16" y="146" width="368" height="16" rx="6" fill="#000" opacity=".14"/>
+      <rect x="84" y="88" width="270" height="42" fill="#f1ece0"/>
+      <g stroke="#cfc8b8" stroke-width="1"><path d="M96 88v42M108 88v42M120 88v42M132 88v42M144 88v42M156 88v42M168 88v42M180 88v42M192 88v42M204 88v42M216 88v42M228 88v42M240 88v42M252 88v42M264 88v42M276 88v42M288 88v42M300 88v42M312 88v42M324 88v42M336 88v42M348 88v42"/></g>
+      <g fill="#161616"><rect x="92" y="88" width="7" height="25"/><rect x="104" y="88" width="7" height="25"/><rect x="128" y="88" width="7" height="25"/><rect x="140" y="88" width="7" height="25"/><rect x="152" y="88" width="7" height="25"/>
+        <rect x="176" y="88" width="7" height="25"/><rect x="188" y="88" width="7" height="25"/><rect x="212" y="88" width="7" height="25"/><rect x="224" y="88" width="7" height="25"/><rect x="236" y="88" width="7" height="25"/>
+        <rect x="260" y="88" width="7" height="25"/><rect x="272" y="88" width="7" height="25"/><rect x="296" y="88" width="7" height="25"/><rect x="308" y="88" width="7" height="25"/><rect x="320" y="88" width="7" height="25"/><rect x="344" y="88" width="7" height="25"/></g>
+      <rect x="42" y="92" width="34" height="30" rx="3" fill="#1c1d20"/><circle cx="52" cy="107" r="4" fill="#e9e6df"/><circle cx="66" cy="107" r="4" fill="#e9e6df"/>
+    </svg>
+    <div class="pop">
+      <div class="head">
+        <p class="pop-title">Color<b>Toda la carcasa</b></p>
+        <button type="button" class="back" aria-label="Volver a la paleta" title="Volver a la paleta"><svg viewBox="0 0 16 16" fill="currentColor"><circle cx="4" cy="4" r="2.2"/><circle cx="12" cy="4" r="2.2"/><circle cx="4" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/></svg></button>
+      </div>
+      <div class="swatches"><span class="sw-list"></span><button type="button" class="sw sw-custom" aria-label="Color propio"></button></div>
+      <div class="picker"></div>
+    </div>
+  </div>
+</template>
+
+<script>
+const PAL = ['#d8b384','#c98a3e','#ad6a33','#8e5530','#843d26','#5e3a22','#3f2618','#231a15',
+  '#151515','#2b2d31','#4a4d52','#80858b','#c4c5c3','#c9b996','#f1ece0','#fbfbf8',
+  '#c2221f','#ee7a33','#e0a526','#6b7236','#1f5b3a','#86bccb','#1c2d4a','#5c1a24',
+  '#f4a3c4','#e3197c','#ff5a1f','#f5dc1e','#9ccf1f','#14b5ad','#1a3cc4'];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+function toHsl(hex){
+  const n = parseInt(hex.slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 2;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  let h = 0;
+  if (d){ h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; }
+  return {h, s, l};
+}
+function toHex({h, s, l}){
+  const a = s * Math.min(l, 1 - l), f = n => { const k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  return '#' + [f(0), f(8), f(4)].map(v => Math.round(clamp(v, 0, 1) * 255).toString(16).padStart(2, '0')).join('');
+}
+const hsl = (h, s, l) => `hsl(${h.toFixed(1)} ${(s * 100).toFixed(1)}% ${(l * 100).toFixed(1)}%)`;
+
+function slider(key, name, max, unit){
+  const el = document.createElement('label');
+  el.className = 'slider'; el.dataset.k = key;
+  el.innerHTML = `<span>${name}</span><output></output><i class="strip"></i><input type="range" min="0" max="${max}" step="1" aria-label="${name}">`;
+  el.set = (v, strip) => {
+    el.querySelector('input').value = v; el.style.setProperty('--f', v / max);
+    el.querySelector('output').textContent = Math.round(v) + unit;
+    el.querySelector('.strip').style.background = strip;
+  };
+  return el;
+}
+
+for (const demo of document.querySelectorAll('.demo')){
+  demo.append(document.getElementById('tpl').content.cloneNode(true));
+  const kind = demo.dataset.kind, stage = demo.querySelector('.stage'), pop = demo.querySelector('.pop');
+  const list = demo.querySelector('.sw-list'), wheel = demo.querySelector('.sw-custom'), picker = demo.querySelector('.picker');
+  picker.classList.add(kind);
+  // the color on the instrument, the palette color it started from (variant 3 shades it) and the picker's own hue,
+  // saturation and light, kept apart so a grey never loses its hue
+  const st = {hex:'#ad6a33', base:'#ad6a33', c:toHsl('#ad6a33')};
+
+  for (const c of PAL){
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'sw'; b.style.background = c; b.dataset.c = c; b.ariaLabel = c;
+    b.onclick = () => { st.base = c; st.c = toHsl(c); paint(c); };
+    list.append(b);
+  }
+  function paint(hex){
+    st.hex = hex;
+    stage.style.setProperty('--c', hex);
+    list.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c === hex)));
+    wheel.classList.toggle('on', !PAL.includes(hex));
+    wheel.style.setProperty('--c', hex);
+  }
+  const fromPicker = () => { paint(toHex(st.c)); sync(); };
+
+  let sync = () => {};
+  if (kind === 'bars'){
+    const H = slider('h', 'Tono', 360, '°'), S = slider('s', 'Saturación', 100, '%'), L = slider('l', 'Luz', 100, '%');
+    picker.append(H, S, L);
+    H.oninput = e => { st.c.h = +e.target.value; fromPicker(); };
+    S.oninput = e => { st.c.s = e.target.value / 100; fromPicker(); };
+    L.oninput = e => { st.c.l = e.target.value / 100; fromPicker(); };
+    sync = () => {
+      const {h, s, l} = st.c;
+      H.set(h, `linear-gradient(90deg,${[0,60,120,180,240,300,360].map(x => hsl(x, Math.max(s, .55), clamp(l, .35, .65))).join(',')})`);
+      S.set(s * 100, `linear-gradient(90deg,${hsl(h, 0, l)},${hsl(h, 1, l)})`);
+      L.set(l * 100, `linear-gradient(90deg,#000,${hsl(h, s, .5)},#fff)`);
+    };
+  }
+
+  if (kind === 'wheel'){
+    picker.innerHTML = '<div class="disc"><i class="dot"></i></div>';
+    const disc = picker.querySelector('.disc'), dot = picker.querySelector('.dot'), L = slider('l', 'Luz', 100, '%');
+    picker.append(L);
+    L.oninput = e => { st.c.l = e.target.value / 100; fromPicker(); };
+    // hue runs clockwise from the top; saturation is the distance from the middle
+    const pick = e => {
+      const r = disc.getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2;
+      st.c.h = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
+      st.c.s = clamp(Math.hypot(dx, dy) / (r.width / 2), 0, 1);
+      fromPicker();
+    };
+    disc.addEventListener('pointerdown', e => { disc.setPointerCapture(e.pointerId); pick(e); });
+    disc.addEventListener('pointermove', e => { if (disc.hasPointerCapture(e.pointerId)) pick(e); });
+    sync = () => {
+      const {h, s, l} = st.c, ring = [0,30,60,90,120,150,180,210,240,270,300,330,360].map(x => hsl(x, 1, l)).join(',');
+      disc.style.background = `radial-gradient(closest-side,${hsl(0, 0, l)},${hsl(0, 0, l).replace(')', ' / 0)')}),conic-gradient(${ring})`;
+      dot.style.left = 50 + 50 * s * Math.sin(h * Math.PI / 180) + '%';
+      dot.style.top = 50 - 50 * s * Math.cos(h * Math.PI / 180) + '%';
+      L.set(l * 100, `linear-gradient(90deg,#000,${hsl(h, s, .5)},#fff)`);
+    };
+    // opening: the disc starts as the wheel circle, where it was, and grows into place
+    demo.grow = r0 => {
+      const r1 = disc.getBoundingClientRect();
+      disc.animate([{transform:`translate(${r0.left + r0.width / 2 - r1.left - r1.width / 2}px,${r0.top + r0.height / 2 - r1.top - r1.height / 2}px) scale(${r0.width / r1.width})`}, {transform:'none'}],
+        {duration:620, easing:'cubic-bezier(.3,.55,.15,1)'});
+    };
+  }
+
+  if (kind === 'shades'){
+    sync = () => {
+      if (picker.dataset.base === st.base) return;
+      picker.dataset.base = st.base;
+      const b = toHsl(st.base), cols = 8;
+      // eight steps of light around the base color, the base on its own step; four of saturation, the base on the second
+      const ls = Array.from({length:cols}, (_, i) => .12 + i * (.76 / (cols - 1)));
+      let k = 0; ls.forEach((v, i) => { if (Math.abs(v - b.l) < Math.abs(ls[k] - b.l)) k = i; }); ls[k] = b.l;
+      const ss = [Math.min(1, b.s * 1.3 + .08), b.s, b.s * .6, b.s * .28];
+      picker.innerHTML = '';
+      ss.forEach((s, row) => ls.forEach((l, col) => {
+        const hex = row === 1 && col === k ? st.base : toHex({h:b.h, s, l}), btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'sw'; btn.style.background = hex; btn.dataset.c = hex;
+        btn.onclick = () => { paint(hex); mark(); };
+        picker.append(btn);
+      }));
+    };
+    var mark = () => picker.querySelectorAll('.sw').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.c === st.hex)));
+  }
+
+  wheel.onclick = () => {
+    const r0 = wheel.getBoundingClientRect();
+    if (kind !== 'shades') st.c = toHsl(st.hex);
+    sync();
+    pop.dataset.view = 'pick';
+    if (kind === 'shades') mark();
+    if (demo.grow) demo.grow(r0);
+  };
+  demo.querySelector('.back').onclick = () => { pop.dataset.view = ''; paint(st.hex); };
+  paint(st.hex);
+}
+</script>
+</main></body></html>

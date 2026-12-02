@@ -1,0 +1,255 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Lab escena</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+<style>
+:root{--ink:#16161a;--muted:#6b6b74;--glass:rgba(255,255,255,.82)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#f2f2f4;font:15px/1.5 Inter,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+canvas{display:block;width:100vw;height:100vh;touch-action:none}
+.bar{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:999px;background:var(--glass);backdrop-filter:blur(16px);box-shadow:0 10px 30px rgba(0,0,0,.12),0 0 0 1px rgba(0,0,0,.05)}
+.bar button{font:inherit;font-size:14px;border:none;background:transparent;color:var(--muted);padding:8px 16px;border-radius:999px;cursor:pointer}
+.bar button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.bar .sep{width:1px;background:rgba(0,0,0,.1);margin:6px 4px}
+.tag{position:fixed;top:22px;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;padding:6px 12px;border-radius:999px;background:var(--glass);backdrop-filter:blur(16px);box-shadow:0 0 0 1px rgba(0,0,0,.05);pointer-events:none}
+#tA{left:22px}#tB{right:22px}
+#div{position:fixed;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.08);cursor:ew-resize}
+#div i{position:absolute;top:50%;left:50%;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.18);display:grid;place-items:center;font-style:normal;font-size:13px;color:var(--muted)}
+#div::before{content:"";position:absolute;inset:0 -14px}
+#load{position:fixed;inset:0;display:grid;place-items:center;color:var(--muted)}
+</style>
+<div id="load">Cargando modelo…</div>
+<div class="tag" id="tA">Hoy</div><div class="tag" id="tB">Propuesta</div>
+<div id="div"><i>⟷</i></div>
+<div class="bar">
+  <button data-m="cromo" aria-pressed="true">Cromo</button>
+  <button data-m="oro" aria-pressed="false">Oro</button>
+  <button data-m="aluminio" aria-pressed="false">Aluminio</button>
+  <span class="sep"></span>
+  <button id="spin" aria-pressed="true">Giro</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+
+// same in-memory GLB trick as taller-model-d.html
+async function loadModel(loader, url){
+  const json = await (await fetch(url)).json();
+  const bufs = json.buffers || [];
+  if (bufs.length !== 1 || typeof bufs[0].uri !== 'string' || !bufs[0].uri.startsWith('data:')) return loader.parseAsync(JSON.stringify(json), '');
+  const raw = atob(bufs[0].uri.slice(bufs[0].uri.indexOf(',') + 1)), bin = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bin[i] = raw.charCodeAt(i);
+  delete bufs[0].uri; bufs[0].byteLength = bin.length;
+  const js = new TextEncoder().encode(JSON.stringify(json));
+  const jsLen = Math.ceil(js.length/4)*4, binLen = Math.ceil(bin.length/4)*4, total = 28 + jsLen + binLen;
+  const out = new ArrayBuffer(total), dv = new DataView(out), u8 = new Uint8Array(out);
+  dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+  dv.setUint32(12, jsLen, true); dv.setUint32(16, 0x4E4F534A, true); u8.set(js, 20); u8.fill(0x20, 20 + js.length, 20 + jsLen);
+  const o = 20 + jsLen; dv.setUint32(o, binLen, true); dv.setUint32(o + 4, 0x004E4942, true); u8.set(bin, o + 8);
+  return loader.parseAsync(out, '');
+}
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .95;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+const pmrem = new THREE.PMREMGenerator(renderer);
+
+const camera = new THREE.PerspectiveCamera(28, innerWidth/innerHeight, 1, 2000);
+camera.position.set(0, 48, 122);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 12, 0); controls.enableDamping = true; controls.enablePan = false;
+controls.minDistance = 40; controls.maxDistance = 220; controls.maxPolarAngle = Math.PI*.47;
+controls.minAzimuthAngle = -1.1; controls.maxAzimuthAngle = 1.1; controls.update();
+
+/* ---------- A: la escena de hoy (copia de taller-model-d.html) ---------- */
+const A = new THREE.Scene();
+A.background = new THREE.Color('#f2f2f4');
+A.environment = pmrem.fromScene(new RoomEnvironment(renderer), .04).texture;
+{
+  const key = new THREE.DirectionalLight(0xffffff, 2.1); key.position.set(40, 85, 55); key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, {left:-60, right:60, top:60, bottom:-60, near:10, far:260});
+  key.shadow.bias = -.0004; key.shadow.normalBias = .03; key.shadow.radius = 4; A.add(key);
+  const fill = new THREE.DirectionalLight(0xfff1e0, .55); fill.position.set(-60, 30, 40); A.add(fill);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.ShadowMaterial({opacity:.22}));
+  ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; A.add(ground);
+  A.add(contactShadow(.55));
+}
+function contactShadow(a){
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d');
+  const g = c.createRadialGradient(128,128,10,128,128,128); g.addColorStop(0,`rgba(0,0,0,${a})`); g.addColorStop(1,'rgba(0,0,0,0)');
+  c.fillStyle = g; c.fillRect(0,0,256,256);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(104, 62), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv), transparent:true, depthWrite:false}));
+  m.rotation.x = -Math.PI/2; m.position.y = .03; m.renderOrder = -1; return m;
+}
+
+/* ---------- B: la propuesta ---------- */
+const B = new THREE.Scene();
+B.background = new THREE.Color('#d9d9dd');
+
+// 1) entorno de reflejos hecho a medida: un estudio oscuro con paneles de luz, como en una foto de producto
+{
+  const env = new THREE.Scene();
+  // cúpula con degradé: piso claro (el sinte está sobre un piso claro), horizonte y techo oscuros
+  const dome = new THREE.SphereGeometry(100, 48, 24), col = [], p = dome.attributes.position;
+  const lo = new THREE.Color(.42,.42,.44), mid = new THREE.Color(.05,.05,.055), hi = new THREE.Color(.02,.02,.022), t = new THREE.Color();
+  for (let i = 0; i < p.count; i++){
+    const y = p.getY(i)/100;
+    if (y < 0) t.copy(mid).lerp(lo, Math.min(1, -y*2.2)); else t.copy(mid).lerp(hi, y);
+    col.push(t.r, t.g, t.b);
+  }
+  dome.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  env.add(new THREE.Mesh(dome, new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.BackSide})));
+  const panel = (w, h, pos, look, k, tint = 0xffffff) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({color:new THREE.Color(tint).multiplyScalar(k), side:THREE.DoubleSide}));
+    m.position.set(...pos); m.lookAt(...look); env.add(m);
+  };
+  panel(70, 34, [0, 80, 18], [0,0,0], 5.5);                 // softbox grande arriba
+  panel(9, 90, [-72, 22, -22], [0,10,0], 9);                // tira vertical izquierda, atrás
+  panel(9, 90, [70, 20, 34], [0,10,0], 7);                  // tira vertical derecha, adelante
+  panel(110, 6, [0, 46, -70], [0,0,0], 10);                 // tira horizontal atrás: dibuja el borde superior
+  panel(60, 14, [0, -6, 78], [0,20,0], 1.6, 0xffd9b0);      // rebote cálido bajo, adelante
+  B.environment = pmrem.fromScene(env, 0).texture;
+}
+
+// 2) fondo curvo sin esquina (ciclorama): el piso sube a la pared en una curva
+{
+  const W = 900, R = 70, zWall = -95, prof = [];
+  for (let z = 420; z > zWall + R; z -= 20) prof.push([z, 0]);
+  for (let i = 0; i <= 24; i++){ const a = i/24*Math.PI/2; prof.push([zWall + R - Math.sin(a)*R, R - Math.cos(a)*R]); }
+  for (let y = R + 20; y <= 520; y += 25) prof.push([zWall, y]);
+  const pos = [], idx = [];
+  prof.forEach(([z, y]) => { pos.push(-W/2, y, z, W/2, y, z); });
+  for (let i = 0; i < prof.length - 1; i++){ const a = i*2; idx.push(a, a+1, a+2, a+1, a+3, a+2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const cyc = new THREE.Mesh(g, new THREE.MeshStandardMaterial({color:'#e9e9ec', roughness:.95, envMapIntensity:.35, side:THREE.DoubleSide}));
+  cyc.receiveShadow = true; cyc.renderOrder = -2; cyc.material.depthWrite = false; B.add(cyc);
+  B.add(contactShadow(.6));
+}
+
+// luces: spots (caen hacia los bordes, así el fondo se oscurece solo lejos del instrumento)
+{
+  const spot = (color, k, pos, tgt, angle, shadow) => {
+    const s = new THREE.SpotLight(color, k, 0, angle, 1, 0); s.position.set(...pos); s.target.position.set(...tgt);
+    B.add(s, s.target);
+    if (shadow){ s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.bias = -.0003; s.shadow.normalBias = .03; s.shadow.radius = 6; s.shadow.camera.near = 40; s.shadow.camera.far = 400; }
+    return s;
+  };
+  spot(0xffffff, 2.3, [55, 130, 80], [0, 0, 0], .62, true);         // principal, alta y suave
+  spot(0xfff3e4, .5, [-90, 40, 60], [0, 10, 0], .7, false);         // relleno
+  spot(0xfff1df, 1.6, [0, 6, -40], [0, 120, -95], .75, false);      // halo en la pared, detrás del sinte
+  B.add(new THREE.HemisphereLight(0xffffff, 0xe4e4e8, 1.15));       // base pareja para el fondo (los metales no la ven)
+}
+
+/* ---------- materiales ---------- */
+const METALS = {
+  cromo:    () => new THREE.MeshPhysicalMaterial({color:'#f4f4f6', metalness:1, roughness:.06}),
+  oro:      () => new THREE.MeshPhysicalMaterial({color:'#e8b85a', metalness:1, roughness:.14, clearcoat:.3, clearcoatRoughness:.1}),
+  aluminio: () => new THREE.MeshPhysicalMaterial({color:'#c7c9ce', metalness:1, roughness:.32, anisotropy:.85, anisotropyRotation:0})
+};
+let metal = METALS.cromo();
+const FIXED = {
+  panel: new THREE.MeshPhysicalMaterial({color:'#18181b', metalness:.55, roughness:.42}),
+  knob: new THREE.MeshPhysicalMaterial({color:'#0e0e10', roughness:.45, clearcoat:.3, clearcoatRoughness:.3}),
+  cap: new THREE.MeshPhysicalMaterial({color:'#d2d3d6', roughness:.28, metalness:.85, clearcoat:.3}),
+  pointer: new THREE.MeshPhysicalMaterial({color:'#f2f2f2', roughness:.5}),
+  dark: new THREE.MeshPhysicalMaterial({color:'#121214', roughness:.35, clearcoat:.6}),
+  keysW: new THREE.MeshPhysicalMaterial({color:'#f1ece0', roughness:.32, clearcoat:.4, clearcoatRoughness:.2}),
+  keysB: new THREE.MeshPhysicalMaterial({color:'#121212', roughness:.3, clearcoat:.7, clearcoatRoughness:.15})
+};
+const METAL_ZONES = new Set(['cheeks','rail','body','nameboard','trim','panelCase']);
+const metalMeshes = [];
+
+let gltf;
+try { gltf = await loadModel(new GLTFLoader(), 'model-d.json'); }
+catch (e){ document.getElementById('load').textContent = 'No se pudo cargar el modelo: ' + e.message; throw e; }
+document.getElementById('load').remove();
+
+gltf.scene.traverse(o => {
+  if (!o.isMesh) return;
+  o.castShadow = o.receiveShadow = true;
+  const mn = (o.material && o.material.name) || '';
+  if (o.name === 'legend_panel' || o.name === 'legend_wheels' || o.name === 'name_plate'){ o.visible = false; return; }
+  const z = mn.startsWith('zone_') ? mn.slice(5) : '';
+  if (METAL_ZONES.has(z)){ o.material = metal; metalMeshes.push(o); }
+  else if (z === 'panel') o.material = FIXED.panel;
+  else if (z === 'knob' || z === 'cap' || z === 'pointer') o.material = FIXED[z];
+  else if (z === 'rockerA' || z === 'rockerB' || z === 'wheels') o.material = FIXED.dark;
+  else if (mn === 'fixed_white_key') o.material = FIXED.keysW;
+  else if (mn === 'fixed_black_key') o.material = FIXED.keysB;
+  else if (o.material) o.material.envMapIntensity = .6;
+});
+const root = gltf.scene.getObjectByName('ModelD') || gltf.scene; root.scale.setScalar(1); root.position.y = .4;
+
+const spinA = new THREE.Group(), spinB = new THREE.Group(), spinM = new THREE.Group();
+spinA.add(gltf.scene); A.add(spinA);
+const modelB = gltf.scene.clone(true); spinB.add(modelB); B.add(spinB);
+
+// 3) reflejo tenue en el piso: copia espejada del sinte, que se desvanece con la profundidad
+const mirrorMats = new Map();
+const mirrorOf = m => {
+  if (mirrorMats.has(m)) return mirrorMats.get(m);
+  const c = m.clone(); c.transparent = true; c.depthWrite = true;
+  c.onBeforeCompile = s => {
+    s.vertexShader = 'varying float vMirY;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvMirY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    s.fragmentShader = 'varying float vMirY;\n' + s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a *= .13 * pow(1.0 - smoothstep(0.0, 11.0, -vMirY), 1.6);');
+  };
+  c.customProgramCacheKey = () => 'mirror';
+  mirrorMats.set(m, c); return c;
+};
+const modelM = gltf.scene.clone(true);
+modelM.traverse(o => { if (o.isMesh){ o.material = mirrorOf(o.material); o.castShadow = o.receiveShadow = false; } });
+spinM.scale.y = -1; spinM.add(modelM); B.add(spinM);
+const mirrorMetal = () => modelM.traverse(o => { if (o.isMesh && metalMeshes.some(mm => mm.name === o.name && mm.geometry === o.geometry)) o.material = mirrorOf(metal); });
+mirrorMetal();
+
+// UI: material
+const setMetal = k => {
+  metal = METALS[k]();
+  for (const o of metalMeshes) o.material = metal;
+  modelB.traverse(o => { if (o.isMesh && metalMeshes.some(mm => mm.geometry === o.geometry)) o.material = metal; });
+  mirrorMetal();
+  document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === k));
+};
+document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => setMetal(b.dataset.m));
+let spinning = true;
+const spinBtn = document.getElementById('spin');
+spinBtn.onclick = () => { spinning = !spinning; spinBtn.setAttribute('aria-pressed', spinning); };
+
+// divisor
+let split = .5;
+const div = document.getElementById('div');
+const placeDiv = () => { div.style.left = (split*100) + 'vw'; };
+let drag = false;
+div.addEventListener('pointerdown', e => { drag = true; div.setPointerCapture(e.pointerId); e.stopPropagation(); });
+div.addEventListener('pointermove', e => { if (drag){ split = Math.min(.97, Math.max(.03, e.clientX/innerWidth)); placeDiv(); } });
+div.addEventListener('pointerup', () => drag = false);
+placeDiv();
+
+const HALF_TAN = Math.tan(28*Math.PI/360)*1.6;
+const resize = () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth/innerHeight; camera.fov = camera.aspect >= 1.6 ? 28 : 2*Math.atan(HALF_TAN/camera.aspect)*180/Math.PI; camera.updateProjectionMatrix(); };
+addEventListener('resize', resize); resize();
+
+renderer.setScissorTest(true);
+let ang = 0, last = performance.now();
+renderer.setAnimationLoop(now => {
+  const dt = Math.min(.05, (now - last)/1000); last = now;
+  if (spinning){ ang += dt; const r = Math.sin(ang*.35)*.42; spinA.rotation.y = spinB.rotation.y = spinM.rotation.y = r; }
+  controls.update();
+  const w = innerWidth, h = innerHeight, sx = Math.round(w*split);
+  renderer.setViewport(0, 0, w, h);
+  renderer.setScissor(0, 0, sx, h); renderer.render(A, camera);
+  renderer.setScissor(sx, 0, w - sx, h); renderer.render(B, camera);
+});
+window.__lab = {setMetal, get spinning(){ return spinning; }, set spinning(v){ spinning = v; spinBtn.setAttribute('aria-pressed', v); }, setSplit(v){ split = v; placeDiv(); }, setAng(v){ ang = v; }};
+</script>
