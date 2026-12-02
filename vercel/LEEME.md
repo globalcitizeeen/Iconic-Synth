@@ -1,6 +1,6 @@
 # Publicar en Vercel
 
-Esta Mac no tiene git ni Node. Lo más simple es subir los archivos a GitHub desde el navegador y que Vercel publique desde ahí: no hace falta instalar nada, y cada vez que reemplazás un archivo en GitHub, Vercel publica solo.
+El proyecto entero está en el repositorio privado de GitHub [globalcitizeeen/Iconic-Synth](https://github.com/globalcitizeeen/Iconic-Synth), y Vercel publica la carpeta `sitio/` de ese repositorio. Cada vez que se sube un cambio a GitHub, Vercel publica solo.
 
 ## 1. Armar el sitio
 
@@ -14,17 +14,22 @@ Deja en `sitio/` los tres archivos que se publican: `index.html`, `model-d.json`
 
 Para probarlo antes de subirlo: en Claude, la vista previa «sitio» de `.claude/launch.json` sirve esa carpeta.
 
-## 2. Subirlo a GitHub (una sola vez)
+## 2. Subirlo a GitHub
 
-1. En [github.com/new](https://github.com/new), un repositorio nuevo. Puede ser privado. Sin README ni nada más.
-2. En la página del repositorio vacío, **uploading an existing file**: arrastrá los tres archivos de `sitio/` y tocá **Commit changes**.
+Esta Mac no tiene git. Se sube con la herramienta oficial de GitHub (`gh`, en `~/.local/bin`, ya conectada a la cuenta) y un script:
+
+```bash
+ruby github/subir.rb "Qué cambió"
+```
+
+Sube solo los archivos que cambiaron, borra del repositorio los que ya no están en la carpeta (respeta `.gitignore`) y deja todo en un commit nuevo en `main`. Si la sesión de `gh` se venciera: `~/.local/bin/gh auth login --web`.
 
 ## 3. Conectarlo a Vercel (una sola vez)
 
 1. En [vercel.com](https://vercel.com), cuenta con el plan **Hobby** (gratis), entrando con GitHub.
-2. **Add New → Project** e **Import** del repositorio. La primera vez pide permiso para ver tus repositorios de GitHub.
-3. **Framework Preset: Other**, sin comando de build. **Deploy**.
-4. En un minuto queda publicado en una dirección `algo.vercel.app`.
+2. **Add New → Project** e **Import** del repositorio **Iconic-Synth**. La primera vez pide permiso para ver tus repositorios de GitHub.
+3. **Framework Preset: Other**. En **Root Directory** tocá **Edit** y elegí **sitio**. Sin comando de build. **Deploy**.
+4. En un minuto queda publicado en `iconic-synth.vercel.app` (o parecido, si ese nombre ya está tomado).
 
 ## 4. Dominio
 
@@ -38,7 +43,7 @@ Sumá también la versión con `www` y que una redirija a la otra.
 ## Actualizar el sitio
 
 1. `bash vercel/armar-sitio.sh`
-2. En el repositorio de GitHub: **Add file → Upload files**, arrastrá los archivos de `sitio/` (reemplazan a los anteriores) y **Commit changes**.
+2. `ruby github/subir.rb "Qué cambió"`
 3. Vercel publica la versión nueva en un minuto.
 
-Alcanza con subir `index.html` si solo cambió el configurador. `model-d.json` cambia muy de vez en cuando.
+Cada subida publica lo que haya en `sitio/` en ese momento: si otra sesión está a mitad de un cambio en el configurador, esperá a que termine antes de armar el sitio y subirlo.

@@ -17,13 +17,11 @@ En claude.ai la página sigue guardando en la base del artifact. Publicada en cu
 
 ## 3. Armar el sitio
 
-El sitio son dos archivos: `index.html` y `model-d.json`. Desde la carpeta del proyecto:
+Desde la carpeta del proyecto, armá el sitio y subilo a GitHub (Vercel publica solo; más detalle en [vercel/LEEME.md](../vercel/LEEME.md)):
 
 ```bash
-mkdir -p sitio && { echo '<!doctype html>'; cat taller-model-d.html; } > sitio/index.html && cp model-d.json sitio/
+bash vercel/armar-sitio.sh && ruby github/subir.rb "Galería con Supabase"
 ```
-
-Después subí el contenido de `sitio/` al repositorio que publica GitHub Pages o Vercel.
 
 ## 4. Hacerte admin
 
