@@ -56,8 +56,10 @@ BRANCH = api("repos/#{REPO}")['default_branch']
 ref = api("repos/#{REPO}/git/ref/heads/#{BRANCH}", permitir_error: true)
 if ref.nil?
   primero = locales.include?('.gitignore') ? '.gitignore' : locales.first
+  yo = api('user')
+  anonimo = { name: yo['login'], email: "#{yo['id']}+#{yo['login']}@users.noreply.github.com" }
   r = api("repos/#{REPO}/contents/#{primero}", method: 'PUT',
-          body: { message: 'Primer archivo', content: [File.binread(primero)].pack('m0') })
+          body: { message: 'Primer archivo', content: [File.binread(primero)].pack('m0'), author: anonimo, committer: anonimo })
   padre = r['commit']['sha']
 else
   padre = ref['object']['sha']
@@ -87,7 +89,10 @@ if arbol == arbol_actual
   puts 'No hay cambios: GitHub ya tiene esta versión.'
   exit 0
 end
-commit = api("repos/#{REPO}/git/commits", method: 'POST', body: { message: mensaje, tree: arbol, parents: [padre] })['sha']
+# Autor con la dirección anónima de GitHub, para que el email personal no quede en el historial público
+yo = api('user')
+autor = { name: yo['login'], email: "#{yo['id']}+#{yo['login']}@users.noreply.github.com" }
+commit = api("repos/#{REPO}/git/commits", method: 'POST', body: { message: mensaje, tree: arbol, parents: [padre], author: autor, committer: autor })['sha']
 api("repos/#{REPO}/git/refs/heads/#{BRANCH}", method: 'PATCH', body: { sha: commit })
 
 puts "Listo: #{subidos.size} archivos subidos, #{borrados.size} borrados."
