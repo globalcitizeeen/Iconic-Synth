@@ -1,0 +1,5 @@
+# Archivos que macOS crea solo
+.DS_Store
+
+# Configuración local de Claude (permisos de esta Mac)
+.claude/settings.local.json
