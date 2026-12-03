@@ -5772,7 +5772,7 @@ for (const foot of tips){
       props.position.y = onFloor ? TABLE.floorY : 0; props.userData.cable.visible = !onFloor; props.userData.hp.visible = !onFloor;
       hangHeadphones().visible = onFloor && state.props;
       // con el soporte, la cámara se abre y baja para que se vean los patines y el piso
-      Object.assign(VIEWS.tres, onFloor ? {p:[104, 44, 190], t:[0, -5, 0]} : PROP_VIEWS.tres); controls.maxDistance = onFloor ? 310 : 210;
+      Object.assign(VIEWS.tres, onFloor ? {p:[104, 55, 190], t:[0, 6, 0]} : PROP_VIEWS.tres); controls.maxDistance = onFloor ? 310 : 210;
       if (!night) RM.plaster.color.set(WALLS[state.wall]); props.visible = state.props; dirty = true;
     }
     const placeRoom = (wz, fm, wm, fy = 0, withTable = false) => {

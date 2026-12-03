@@ -17,7 +17,7 @@ REPO   = 'globalcitizeeen/Iconic-Synth'
 GH     = [File.expand_path('~/.local/bin/gh'), 'gh'].find { |g| g == 'gh' || File.executable?(g) }
 
 Dir.chdir(File.expand_path('..', __dir__))
-mensaje = ARGV[0].to_s.strip
+mensaje = ARGV[0].to_s.dup.force_encoding('UTF-8').strip
 mensaje = "Actualización #{Time.now.strftime('%Y-%m-%d %H:%M')}" if mensaje.empty?
 mensaje += "\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 

@@ -4,14 +4,41 @@
     {
       "name": "taller",
       "runtimeExecutable": "/usr/bin/ruby",
-      "runtimeArgs": ["-run", "-e", "httpd", ".", "-p", "8765"],
+      "runtimeArgs": [
+        "-run",
+        "-e",
+        "httpd",
+        ".",
+        "-p",
+        "8765"
+      ],
       "port": 8765
     },
     {
       "name": "sitio",
       "runtimeExecutable": "/usr/bin/ruby",
-      "runtimeArgs": ["-run", "-e", "httpd", "sitio", "-p", "8766"],
+      "runtimeArgs": [
+        "-run",
+        "-e",
+        "httpd",
+        "sitio",
+        "-p",
+        "8766"
+      ],
       "port": 8766
+    },
+    {
+      "name": "boceto",
+      "runtimeExecutable": "/usr/bin/ruby",
+      "runtimeArgs": [
+        "-run",
+        "-e",
+        "httpd",
+        "/private/tmp/claude-502/-Users-arilara--claude-spares-spare-f2UBy2/def12f40-ebfb-42e1-8e0c-42af49f99cb6/scratchpad/preview",
+        "-p",
+        "8767"
+      ],
+      "port": 8767
     }
   ]
 }

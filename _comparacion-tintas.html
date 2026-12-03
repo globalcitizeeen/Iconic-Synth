@@ -1,0 +1,444 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tintas de las tramas</title>
+<style>
+:root{--bg:#f4f4f6;--card:#fff;--ink:#111113;--muted:#6e6e76;--line:#e4e4e8;--mark:#111113}
+body{margin:0;padding:24px 16px 40px;background:var(--bg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Inter",sans-serif;color:var(--ink)}
+main{max-width:760px;margin:0 auto;display:grid;gap:22px}
+h1{font-size:20px;margin:0 0 4px;font-weight:600}
+.intro{margin:0;color:var(--muted);font-size:14px}
+.key{display:grid;grid-template-columns:72px repeat(10,1fr);gap:6px;align-items:start;font-size:11px;color:var(--muted);text-align:center;line-height:1.25}
+.key b{font-weight:600;color:var(--ink)}
+.key .lab{text-align:left;font-size:12px;font-weight:600;color:var(--ink);padding-top:2px}
+.key .chg{color:var(--ink)}
+.card{background:var(--card);border-radius:16px;padding:14px 16px 16px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.card h2{font-size:15px;margin:0 0 12px;font-weight:600}
+.case{display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
+.case:first-of-type{border-top:0;padding-top:0}
+.case h3{margin:0 0 2px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+.case h3 i{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.row{display:grid;grid-template-columns:72px repeat(10,1fr);gap:6px;align-items:center}
+.row span{font-size:12px;color:var(--muted)}
+.orb{position:relative}
+.orb canvas{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:50%}
+.orb.chg::after{content:"";position:absolute;left:50%;bottom:-5px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--mark)}
+@media (max-width:560px){
+  .row,.key{grid-template-columns:repeat(10,1fr);gap:4px}
+  .row span,.key .lab{grid-column:1/-1}
+  .key div:not(.lab){font-size:9px}
+}
+</style></head><body><main>
+<div>
+<h1>Tintas de las tramas</h1>
+<p class="intro">Las cuatro tramas que se tiñen, con el código del configurador, sobre tres carcasas. Arriba la Tinta de hoy y abajo la propuesta. Los tres lugares que cambian llevan un punto.</p>
+</div>
+<div class="card"><div class="key" id="key"></div></div>
+<div id="prints" style="display:grid;gap:22px"></div>
+</main>
+<script>
+const rgb = h => [1,3,5].map(i => parseInt(h.slice(i,i+2),16));
+const toHex = (r,g,b) => '#' + [r,g,b].map(v => Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
+const mix = (a,b,t) => { const A=rgb(a), B=rgb(b); return toHex(...A.map((v,i)=>v+(B[i]-v)*t)); };
+const lum = h => { const [r,g,b] = rgb(h).map(v=>v/255); return .2126*r + .7152*g + .0722*b; };
+const tint = (h,t) => mix(h,'#ffffff',t);
+const contrast = h => lum(h) > .42 ? mix(h,'#000000',.62) : tint(h,.72);
+function rng(seed){ let s = (seed >>> 0) || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
+const rgba = (hex, a) => { const [r,g,b] = rgb(hex); return `rgba(${r},${g},${b},${a})`; };
+const lerp = (a, b, t) => a + (b - a)*t;
+function pd_rng(seed){
+  let h = seed >>> 0; h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); h ^= h >>> 16;
+  const r = rng(h || 1); r(); return r;
+}
+const patCache = new Map(), patSup = () => 'carcasa', FREE_PATTERNS = new Set(), legacyTile = () => null;
+const PAT_NEW = {};
+// medium: [roughness, relief in cm at white in the height map, how much it replaces the surface under it]
+const MEDIUM = {pintura:[.3, .035, 1], aerosol:[.58, .004, .92], vinilo:[.2, .018, 1], papel:[.86, .028, 1], tinta:[.5, 0, .35], laminado:[.42, 0, .85], esmalte:[.1, .002, 1]};
+const isOwn = k => PAT_NEW[k] ? !!PAT_NEW[k].own : FREE_PATTERNS.has(k);
+// a pattern's own starting settings, curated for it
+function patDefaults(k){
+  const P = PAT_NEW[k]; if (!P) return {k};
+  return {k, escala:P.escala[2], densidad:P.densidad, grosor:P.grosor, angulo:0, intensidad:100, tinta:'auto', sup:patSup(k)};
+}
+// lo: a quick 512 px draft (while a slider is being dragged and for the small circles in the panel)
+function patternTile(t, lo = false){
+  const P = PAT_NEW[t.k];
+  if (!P) return legacyTile({...t, separacion: 100 - (t.densidad ?? 50)});
+  // the ones drawn pixel by pixel (putImageData ignores the scale) are always drawn whole; they are quick
+  const S = P.size, px = lo && !P.pixels ? Math.min(512, S) : S, key = `${t.k}|${t.densidad}|${t.grosor}|${px}`;
+  if (patCache.has(key)) return patCache.get(key);
+  if (lo){ const full = patCache.get(`${t.k}|${t.densidad}|${t.grosor}|${S}`); if (full) return full; }
+  const cv = document.createElement('canvas'), hv = document.createElement('canvas'); cv.width = cv.height = hv.width = hv.height = px;
+  const c = cv.getContext('2d'), h = hv.getContext('2d');
+  h.fillStyle = '#000'; h.fillRect(0, 0, px, px);
+  c.scale(px/S, px/S); h.scale(px/S, px/S);
+  c.lineCap = h.lineCap = 'round'; c.lineJoin = h.lineJoin = 'round';
+  try { P.draw(c, h, S, t); } catch (e){ console.error('pattern ' + t.k, e); }
+  cv.hmap = hv;
+  if (patCache.size > 60) patCache.clear();
+  patCache.set(key, cv);
+  return cv;
+}
+// ink: null keeps the tile's own colors (the multicolor prints, always); otherwise paint every stroke in that color
+function inkedTile(t, ink, lo = false){
+  const tile = patternTile(t, lo); if (!ink) return tile;
+  const W = tile.width, cv = document.createElement('canvas'); cv.width = cv.height = W;
+  const c = cv.getContext('2d'); c.drawImage(tile, 0, 0);
+  c.globalCompositeOperation = 'source-in'; c.fillStyle = ink; c.fillRect(0, 0, W, W);
+  return cv;
+}
+// one ink for the whole instrument: a chosen color, or on "auto" a tone that contrasts with the case
+// the graphic prints of the brief are black on a light ground (or white on a dark one), at full contrast
+const BW_PRINTS = new Set(['opart', 'reticula', 'bacterio', 'suminagashi', 'partitura', 'dazzle']);
+const inkFor = (t, caseCol) => t.tinta !== 'auto' ? t.tinta : BW_PRINTS.has(t.k) ? (lum(caseCol) > .42 ? '#141414' : '#f4f2ec') : contrast(caseCol);
+// a round swatch of the pattern over a base color, at the chosen scale and angle
+function drawPatternOrb(cv, t, base, ink){
+  const s = cv.width, r = s/2, c = cv.getContext('2d');
+  c.clearRect(0, 0, s, s); c.save();
+  c.beginPath(); c.arc(r, r, r, 0, Math.PI*2); c.clip();
+  c.fillStyle = base; c.fillRect(0, 0, s, s);
+  if (t.k === 'ninguna'){
+    c.strokeStyle = rgba(contrast(base), .55); c.lineWidth = s*.05; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(s*.28, s*.72); c.lineTo(s*.72, s*.28); c.stroke();
+  } else {
+    const P = PAT_NEW[t.k], tile = inkedTile(t, isOwn(t.k) ? null : ink, true), W = tile.width;
+    // bigger scale, fewer repeats in the circle; the new prints show about a hand's width of themselves
+    const tilePx = P ? s*lerp(1.2, 3, (t.escala - P.escala[0])/Math.max(1, P.escala[1] - P.escala[0])) : s*lerp(.32, 1.3, (t.escala - 4)/36);
+    c.translate(r, r); c.rotate(t.angulo*Math.PI/180); c.scale(tilePx/W, tilePx/W);
+    c.globalAlpha = .2 + .8*t.intensidad/100; c.fillStyle = c.createPattern(tile, 'repeat');
+    c.fillRect(-W*4, -W*4, W*8, W*8);
+  }
+  c.restore();
+  c.beginPath(); c.arc(r, r, r - .75, 0, Math.PI*2); c.strokeStyle = 'rgba(0,0,0,.14)'; c.lineWidth = 1.5; c.stroke();
+}
+
+/* ---- printed interventions B (Bacterio, Supersurface, Op art, Suminagashi, Delft) ---- */
+/* ===== new printed patterns, set B: Bacterio, Retícula, Op art, Suminagashi, Delft =====
+   Each entry paints one seamless S×S tile; marks only, the material underneath is the ground.
+   Mono patterns (own:false) paint white and get inked later; Delft paints its own blues (alpha = how much pigment). */
+
+// draw fn once for every copy of the box [x0,x1]×[y0,y1] that touches the tile, so marks crossing an edge come back on the other side
+function pb_wrap(c, S, x0, y0, x1, y1, fn){
+  for (const ox of [-S, 0, S]){
+    if (x1 + ox < 0 || x0 + ox > S) continue;
+    for (const oy of [-S, 0, S]){
+      if (y1 + oy < 0 || y0 + oy > S) continue;
+      c.save(); c.translate(ox, oy); fn(c); c.restore();
+    }
+  }
+}
+// n points on the unit torus in Mitchell's best-candidate order: every prefix is evenly spread, so a density is just a prefix
+function pb_blue(n, seed){
+  const r = rng(seed), X = new Float32Array(n), Y = new Float32Array(n);
+  X[0] = r(); Y[0] = r();
+  for (let i = 1; i < n; i++){
+    let bx = 0, by = 0, bd = -1;
+    for (let j = 0; j < 10; j++){
+      const x = r(), y = r(); let d = 9;
+      for (let q = 0; q < i; q++){
+        let dx = Math.abs(x - X[q]), dy = Math.abs(y - Y[q]);
+        if (dx > .5) dx = 1 - dx; if (dy > .5) dy = 1 - dy;
+        const e = dx*dx + dy*dy; if (e < d) d = e;
+      }
+      if (d > bd){ bd = d; bx = x; by = y; }
+    }
+    X[i] = bx; Y[i] = by;
+  }
+  return {X, Y};
+}
+// a stroke whose width follows prof(s) along the path (0..1), filled as one shape so translucent strokes stay even;
+// round ends where the profile leaves width there
+function pb_brush(c, pts, w0, prof){
+  const n = pts.length; if (n < 2) return;
+  const L = [], R = [], W = [];
+  for (let i = 0; i < n; i++){
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+    let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l;
+    const w = Math.max(.15, w0*prof(i/(n - 1))/2); W.push(w);
+    L.push([pts[i][0] - ty*w, pts[i][1] + tx*w]); R.push([pts[i][0] + ty*w, pts[i][1] - tx*w]);
+  }
+  const p0 = pts[0], p1 = pts[n - 1];
+  const a0 = Math.atan2(L[0][1] - p0[1], L[0][0] - p0[0]), a1 = Math.atan2(R[n - 1][1] - p1[1], R[n - 1][0] - p1[0]);
+  c.beginPath(); c.moveTo(L[0][0], L[0][1]);
+  for (let i = 1; i < n; i++) c.lineTo(L[i][0], L[i][1]);
+  c.arc(p1[0], p1[1], W[n - 1], a1 + Math.PI, a1, true);
+  for (let i = n - 1; i >= 0; i--) c.lineTo(R[i][0], R[i][1]);
+  c.arc(p0[0], p0[1], W[0], a0 + Math.PI, a0, true);
+  c.closePath(); c.fill();
+}
+// points along a cubic Bézier
+function pb_bz(p0, p1, p2, p3, n){
+  const out = [];
+  for (let i = 0; i <= n; i++){
+    const s = i/n, u = 1 - s, a = u*u*u, b = 3*u*u*s, d = 3*u*s*s, e = s*s*s;
+    out.push([a*p0[0] + b*p1[0] + d*p2[0] + e*p3[0], a*p0[1] + b*p1[1] + d*p2[1] + e*p3[1]]);
+  }
+  return out;
+}
+
+/* ---------- Retícula: a ruled Cartesian grid, straight, equidistant, crisp ---------- */
+// densidad = squares per tile side (a whole number, so the grid lines up from one face to the next);
+// grosor = line weight, within a narrow range: always a fine rule, never a bar
+PAT_NEW.reticula = {
+  size:2048, own:false, medium:'laminado', escala:[18, 72, 36], densidad:47, grosor:30, angulo:false,
+  draw(c, h, S, t){
+    const n = Math.round(lerp(5, 20, t.densidad/100)), cell = S/n, w = cell*lerp(.022, .075, t.grosor/100);
+    c.fillStyle = '#fff';
+    for (let i = 0; i < n; i++){
+      const v = (i + .5)*cell - w/2;
+      c.fillRect(v, 0, w, S); c.fillRect(0, v, S, w);
+    }
+  }
+};
+
+/* ---------- Op art: black bands that swell, tighten and bend by steady progressions ---------- */
+// The bands are the stripes of one phase field, periodic over the tile:
+//   - their spacing breathes from top to bottom (compression and expansion),
+//   - their bend grows from straight to a steep, sharpened swing and back again,
+//   - the crests drift sideways a full period over the tile, so the swing travels diagonally,
+//   - the black share of each band thickens and thins on a slow diagonal, which makes the field vibrate.
+// Coverage is computed from the distance to the band edge in pixels, so every edge is antialiased.
+PAT_NEW.opart = {
+  size:2048, own:false, medium:'pintura', escala:[30, 90, 60], densidad:50, grosor:50, angulo:true,
+  draw(c, h, S, t){
+    const TAU = Math.PI*2, N = Math.round(lerp(18, 64, t.densidad/100)), duty0 = lerp(.3, .62, t.grosor/100);
+    const img = c.createImageData(S, S), d = img.data;
+    const s3 = new Float32Array(S + 1), c3 = new Float32Array(S + 1), s6 = new Float32Array(S + 1), c6 = new Float32Array(S + 1), s1 = new Float32Array(S + 1), c1 = new Float32Array(S + 1);
+    for (let x = 0; x <= S; x++){
+      const u = x/S;
+      s3[x] = Math.sin(TAU*3*u); c3[x] = Math.cos(TAU*3*u); s6[x] = Math.sin(TAU*6*u); c6[x] = Math.cos(TAU*6*u);
+      s1[x] = Math.sin(TAU*u); c1[x] = Math.cos(TAU*u);
+    }
+    const Amax = .085*N;
+    const row = (y, out) => {
+      const v = y/S;
+      const P = N*v + N*.16/TAU*Math.sin(TAU*v + .4);              // spacing breathes: ±16 %
+      const A = Amax*Math.pow(.5 - .5*Math.cos(TAU*v), 1.6);         // the swing grows and dies away
+      const A2 = .28*A*A/Math.max(1e-6, Amax);                       // sharper crests where it swings most
+      const ps = TAU*v, cp = Math.cos(ps), sp = Math.sin(ps), cq = Math.cos(2*ps + 1.1), sq = Math.sin(2*ps + 1.1);
+      const B = .9*Math.sin(TAU*2*v);                                // a gentle lean across the width
+      const ca = Math.cos(TAU*v + .5), sa = Math.sin(TAU*v + .5);   // the swing also grows from one side to the other
+      for (let x = 0; x <= S; x++){
+        const m = .7 + .3*(s1[x]*ca + c1[x]*sa);
+        out[x] = P + m*(A*(s3[x]*cp + c3[x]*sp) + m*A2*(s6[x]*cq + c6[x]*sq)) + B*s1[x];
+      }
+    };
+    let cur = new Float32Array(S + 1), nxt = new Float32Array(S + 1);
+    row(0, cur);
+    for (let y = 0; y < S; y++){
+      row(y + 1, nxt);
+      const v = y/S;
+      for (let x = 0; x < S; x++){
+        const ph = cur[x], gx = cur[x + 1] - ph, gy = nxt[x] - ph, g = Math.sqrt(gx*gx + gy*gy) + 1e-6;
+        const duty = duty0 + .13*Math.sin(TAU*(x/S + 2*v) + .3);
+        const f = ph - Math.floor(ph);
+        const dist = f < duty ? Math.min(f, duty - f) : -Math.min(f - duty, 1 - f);
+        const a = .5 + dist/g, j = 4*(y*S + x);
+        d[j] = d[j + 1] = d[j + 2] = 255; d[j + 3] = a <= 0 ? 0 : a >= 1 ? 255 : 255*a;
+      }
+      const tmp = cur; cur = nxt; nxt = tmp;
+    }
+    c.putImageData(img, 0, 0);
+  }
+};
+
+/* ---------- Suminagashi: ink rings floated on water and pulled by slow currents ---------- */
+// Built the way the sheet is made. Rings are floated at a few centres, each centre a stack of evenly spaced rings;
+// every later drop pushes the water already there outward, so older rings wrap
+// around it in crescents (the area-preserving drop map of mathematical marbling, faded out toward half a tile so it
+// stays seamless). Then a slow current, with a few fine ripples, swings everything about. Each pixel is traced back
+// through the current and the drops to the drop it belongs to and how far into it it sits; the rings are bands of
+// that depth, a fixed share of each ring, so ink thins where the water stretched and thickens where it crowded.
+// Some rings are clear (a touch of the clear brush) and each one carries a little more or less ink.
+// The traced field does not depend on the settings, so it is computed once (1024 grid) and only the rings are drawn.
+function pb_sumiField(){
+  const TAU = Math.PI*2, r = rng(8123), D = [];
+  const add = (n, lo, hi) => { for (let i = 0; i < n; i++) D.push({x:r(), y:r(), R:lo + (hi - lo)*r()}); };
+  add(3, .22, .26); add(6, .09, .13); add(4, .03, .05);
+  // two of the later drops land inside the big ones, as when the brush goes back to a centre already floating
+  D[6].x = (D[0].x + .07) % 1; D[6].y = (D[0].y - .05 + 1) % 1; D[10].x = (D[1].x - .05 + 1) % 1; D[10].y = (D[1].y + .06) % 1;
+  const samp = (A, n, u, v) => {
+    let x = u*n - .5, y = v*n - .5; x -= Math.floor(x/n)*n; y -= Math.floor(y/n)*n;
+    const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, x1 = (x0 + 1) % n, y1 = (y0 + 1) % n;
+    return (A[y0*n + x0]*(1 - fx) + A[y0*n + x1]*fx)*(1 - fy) + (A[y1*n + x0]*(1 - fx) + A[y1*n + x1]*fx)*fy;
+  };
+  // the current: a stream function of a few low whole-number waves plus fine ripples (periodic, divergence-free)
+  const m = 128, VX = new Float32Array(m*m), VY = new Float32Array(m*m), W = [];
+  for (let i = 0; i < 6; i++){
+    let kx = Math.round((r() - .5)*4.4), ky = Math.round((r() - .5)*4.4); if (!kx && !ky) kx = 1;
+    W.push({kx, ky, a:(.5 + r())/Math.hypot(kx, ky), ph:r()*TAU});
+  }
+  for (let i = 0; i < 6; i++){
+    const an = r()*TAU, kk = 5 + Math.floor(r()*4), kx = Math.round(Math.cos(an)*kk), ky = Math.round(Math.sin(an)*kk);
+    W.push({kx, ky, a:.09*(.6 + .8*r())/Math.max(1, Math.hypot(kx, ky)), ph:r()*TAU});
+  }
+  for (let yy = 0; yy < m; yy++) for (let xx = 0; xx < m; xx++){
+    const u = (xx + .5)/m, v = (yy + .5)/m; let vx = 0, vy = 0;
+    for (const w of W){ const cs = Math.cos(TAU*(w.kx*u + w.ky*v) + w.ph)*w.a; vx += cs*w.ky; vy -= cs*w.kx; }
+    VX[yy*m + xx] = vx; VY[yy*m + xx] = vy;
+  }
+  const dn = 512, DX = new Float32Array(dn*dn), DY = new Float32Array(dn*dn), steps = 10, dt = .0045;
+  for (let yy = 0; yy < dn; yy++) for (let xx = 0; xx < dn; xx++){
+    let u = (xx + .5)/dn, v = (yy + .5)/dn;
+    for (let s = 0; s < steps; s++){ const vx = samp(VX, m, u, v), vy = samp(VY, m, u, v); u -= vx*dt; v -= vy*dt; }
+    DX[yy*dn + xx] = u - (xx + .5)/dn; DY[yy*dn + xx] = v - (yy + .5)/dn;
+  }
+  // trace every cell of a 1024 grid back through the current, then the drops, newest first
+  const n = 1024, ID = new Int8Array(n*n), SV = new Float32Array(n*n), nd = D.length;
+  const CX = Float64Array.from(D, p => p.x), CY = Float64Array.from(D, p => p.y), R2 = Float64Array.from(D, p => p.R*p.R);
+  for (let yy = 0; yy < n; yy++) for (let xx = 0; xx < n; xx++){
+    const u0 = (xx + .5)/n, v0 = (yy + .5)/n;
+    let u = u0 + samp(DX, dn, u0, v0), v = v0 + samp(DY, dn, u0, v0), id = -1, sv = 0;
+    for (let j = nd - 1; j >= 0; j--){
+      let dx = u - CX[j], dy = v - CY[j]; dx -= Math.round(dx); dy -= Math.round(dy);
+      const d2 = dx*dx + dy*dy;
+      if (d2 < R2[j]){ id = j; sv = 1 - Math.sqrt(d2/R2[j]); break; }
+      const d = Math.sqrt(d2), w = d < .27 ? 1 : d > .47 ? 0 : (t => 1 - t*t*(3 - 2*t))((d - .27)/.2);
+      const f = Math.sqrt(1 - R2[j]*w/d2);
+      u = CX[j] + dx*f; v = CY[j] + dy*f;
+    }
+    ID[yy*n + xx] = id; SV[yy*n + xx] = sv;
+  }
+  // how fast the depth changes, per 1024-grid step, from neighbours in the same drop
+  const GR = new Float32Array(n*n);
+  for (let yy = 0; yy < n; yy++) for (let xx = 0; xx < n; xx++){
+    const i = yy*n + xx, id = ID[i]; if (id < 0) continue;
+    const at = (x, y) => { const k = ((y + n) % n)*n + (x + n) % n; return ID[k] === id ? SV[k] : NaN; };
+    const l = at(xx - 1, yy), rr = at(xx + 1, yy), u = at(xx, yy - 1), dd = at(xx, yy + 1), s = SV[i];
+    const gx = !isNaN(l) && !isNaN(rr) ? (rr - l)/2 : !isNaN(rr) ? rr - s : !isNaN(l) ? s - l : 0;
+    const gy = !isNaN(u) && !isNaN(dd) ? (dd - u)/2 : !isNaN(dd) ? dd - s : !isNaN(u) ? s - u : 0;
+    GR[i] = Math.sqrt(gx*gx + gy*gy);
+  }
+  return {ID, SV, GR, n, R:D.map(p => p.R)};
+}
+PAT_NEW.suminagashi = {
+  size:2048, own:false, medium:'tinta', escala:[25, 80, 45], densidad:50, grosor:30, angulo:true,
+  draw(c, h, S, t){
+    const E = PAT_NEW.suminagashi, fld = E._f || (E._f = pb_sumiField()), {ID, SV, GR, n, R} = fld;
+    // rings per drop: as many as fit at the chosen spacing (tile units), and the inked share of each ring
+    const sp = lerp(.016, .0055, t.densidad/100), q = lerp(.07, .3, t.grosor/100), k = n/S;
+    const K = R.map(rr => Math.max(2, Math.round(rr/sp)));
+    const ink = new Float32Array(4096);
+    { const r = rng(331); for (let j = 0; j < 4096; j++){ const a = r(), b = r(); ink[j] = a < .16 ? 0 : .55 + .45*b; } }
+    const img = c.createImageData(S, S), d = img.data;
+    for (let y = 0; y < S; y++){
+      let fy = (y + .5)*k - .5; if (fy < 0) fy += n;
+      const y0 = Math.floor(fy), ty = fy - y0, y1 = (y0 + 1) % n;
+      for (let x = 0; x < S; x++){
+        const j4 = 4*(y*S + x); d[j4] = d[j4 + 1] = d[j4 + 2] = 255;
+        let fx = (x + .5)*k - .5; if (fx < 0) fx += n;
+        const x0 = Math.floor(fx), tx = fx - x0, x1 = (x0 + 1) % n;
+        const i00 = y0*n + x0, i01 = y0*n + x1, i10 = y1*n + x0, i11 = y1*n + x1;
+        const w00 = (1 - tx)*(1 - ty), w01 = tx*(1 - ty), w10 = (1 - tx)*ty, w11 = tx*ty;
+        // the drop of the nearest sample; blend only the samples that belong to it
+        let id = ID[i00], wm = w00;
+        if (w01 > wm){ wm = w01; id = ID[i01]; } if (w10 > wm){ wm = w10; id = ID[i10]; } if (w11 > wm){ id = ID[i11]; }
+        if (id < 0){ d[j4 + 3] = 0; continue; }
+        let ws = 0, s = 0, g = 0;
+        if (ID[i00] === id){ ws += w00; s += SV[i00]*w00; g += GR[i00]*w00; }
+        if (ID[i01] === id){ ws += w01; s += SV[i01]*w01; g += GR[i01]*w01; }
+        if (ID[i10] === id){ ws += w10; s += SV[i10]*w10; g += GR[i10]*w10; }
+        if (ID[i11] === id){ ws += w11; s += SV[i11]*w11; g += GR[i11]*w11; }
+        s /= ws; g = g/ws*k*K[id] + 1e-7;
+        const val = s*K[id], ri = Math.floor(val), a0 = ink[(id*331 + ri*7) & 4095];
+        if (!a0 || ri >= K[id] - 1){ d[j4 + 3] = 0; continue; }   // the centre is the last, clear drop
+        const dist = (Math.abs(val - ri - .5) - q/2)/g;              // pixels; negative inside the ink
+        const a = .5 - dist;
+        d[j4 + 3] = a <= 0 ? 0 : 255*a0*(a >= 1 ? 1 : a);
+      }
+    }
+    c.putImageData(img, 0, 0);
+  }
+};
+
+PAT_NEW.opart.pixels = PAT_NEW.suminagashi.pixels = true;
+/* Dazzle: the tile cut into a few large wedges along straight seams (a wrapped Voronoi of a few points), each wedge
+   painted its own way: parallel stripes at a strong angle, zigzags, bands that converge toward a point outside it,
+   curved sweeps, or a flat field. About half the surface is marked, at full contrast, so the volume breaks up.
+   densidad = how many wedges, grosor = how wide the stripes. Drawn pixel by pixel (edges antialiased). */
+PAT_NEW.dazzle = {
+  size: 2048, own: false, medium: 'pintura', escala: [30, 110, 62], densidad: 35, grosor: 50, angulo: true, pixels: true,
+  draw(c, h, S, t){
+    const r = pd_rng(1917), MAXC = 16, seeds = [];
+    for (let i = 0; i < MAXC; i++){
+      const ang = [0, 30, 45, 60, 90, 120, 135, 150, 20, 70, 110, 160][Math.floor(r()*12)]*Math.PI/180 + (r() - .5)*.12;
+      const roll = r(), type = roll < .4 ? 0 : roll < .58 ? 1 : roll < .7 ? 2 : roll < .8 ? 3 : 4;
+      seeds.push({x: r()*S, y: r()*S, ang, type, per: .6 + 1.1*r(), duty: .42 + .18*r(), ph: r(), zA: .15 + .35*r(), zP: 1.5 + 3*r(),
+        va: r()*6.283, vr: .55 + .4*r(), k: 7 + Math.floor(r()*10), solid: r() < .5 ? 1 : 0, cr: 1.2 + 2*r()});
+    }
+    const n = Math.round(lerp(5, MAXC, t.densidad/100)), P0 = lerp(34, 150, t.grosor/100);
+    // per wedge, worked out once: its direction, stripe period and vanishing point
+    for (const sd of seeds){ sd.ca = Math.cos(sd.ang); sd.sa = Math.sin(sd.ang); sd.P = P0*sd.per; sd.fx = Math.cos(sd.va)*sd.vr*S; sd.fy = Math.sin(sd.va)*sd.vr*S; sd.zw = sd.P*sd.zP; sd.k4 = sd.k*4/6.283; sd.cp = sd.P*sd.cr; }
+    const img = c.createImageData(S, S), D = img.data, half = S/2;
+    const wd = (a) => a > half ? a - S : a < -half ? a + S : a;
+    // the coverage of one wedge's paint at a point, local coordinates (qx, qy) from its seed, antialiased by ~1px
+    const paint = (sd, qx, qy) => {
+      const u = qx*sd.ca + qy*sd.sa, P = sd.P;
+      let w, scale = P;
+      if (sd.type === 0) w = u/P + sd.ph;
+      else if (sd.type === 1){ const v = (qy*sd.ca - qx*sd.sa)/sd.zw, tri = Math.abs(v - Math.floor(v) - .5)*2; w = (u + tri*sd.zw*sd.zA)/P + sd.ph; }
+      else if (sd.type === 2){ const ox = qx - sd.fx, oy = qy - sd.fy, rad = Math.sqrt(ox*ox + oy*oy); w = Math.atan2(oy, ox)*sd.k4 + sd.ph; scale = rad/sd.k4; }
+      else if (sd.type === 3){ const ox = qx - sd.fx*.8, oy = qy - sd.fy*.8; w = Math.sqrt(ox*ox + oy*oy)/sd.cp + sd.ph; scale = sd.cp; }
+      else return sd.solid;
+      const fr = w - Math.floor(w), dist = (fr < sd.duty ? Math.min(fr, sd.duty - fr) : -Math.min(fr - sd.duty, 1 - fr))*scale;
+      return Math.min(1, Math.max(0, dist + .5));
+    };
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++){
+      let i1 = 0, i2 = 0, d1 = 1e18, d2 = 1e18, q1x = 0, q1y = 0, q2x = 0, q2y = 0;
+      for (let i = 0; i < n; i++){
+        const sd = seeds[i], qx = wd(x - sd.x), qy = wd(y - sd.y), dd = qx*qx + qy*qy;
+        if (dd < d1){ d2 = d1; i2 = i1; q2x = q1x; q2y = q1y; d1 = dd; i1 = i; q1x = qx; q1y = qy; }
+        else if (dd < d2){ d2 = dd; i2 = i; q2x = qx; q2y = qy; }
+      }
+      let a = paint(seeds[i1], q1x, q1y);
+      // across the seam: blend the two wedges over a pixel, so the straight cut stays clean
+      const s1 = seeds[i1], s2 = seeds[i2];
+      if (d2 - d1 < 2*S){ const gx = wd(s2.x - s1.x), gy = wd(s2.y - s1.y), gl = Math.sqrt(gx*gx + gy*gy) || 1, e = (d2 - d1)/(2*gl); if (e < 1){ const b = paint(s2, q2x, q2y), wgt = .5 + .5*e; a = a*wgt + b*(1 - wgt); } }
+      const j = 4*(y*S + x); D[j] = D[j + 1] = D[j + 2] = 255; D[j + 3] = 255*a;
+    }
+    c.putImageData(img, 0, 0);
+  }
+};
+
+
+const HOY = [['negro','#151515'],['blanco','#fbfbf8'],['mostaza','#e0a526'],['rojo','#c2221f'],['naranja Moog','#ee7a33'],
+  ['limón','#f5dc1e'],['verde ácido','#9ccf1f'],['turquesa','#14b5ad'],['azul Klein','#1a3cc4'],['fucsia','#e3197c']];
+const PROP = HOY.map(x => x.slice());
+PROP[2] = ['azul noche','#1c2d4a']; PROP[6] = ['borravino','#5c1a24']; PROP[7] = ['celeste','#86bccb'];
+const CHG = new Set([2, 6, 7]);
+const CASES = [['Madera (nogal)','#ad6a33'],['Negro','#151515'],['Marfil','#f1ece0']];
+const PRINTS = [['reticula','Supersurface'],['opart','Op art'],['suminagashi','Suminagashi'],['dazzle','Dazzle']];
+
+const key = document.getElementById('key');
+key.innerHTML = '<div class="lab">Hoy<br>Propuesta</div>' + HOY.map(([n], i) =>
+  `<div${CHG.has(i) ? ' class="chg"' : ''}>${CHG.has(i) ? `${n}<br><b>${PROP[i][0]}</b>` : `${n}<br>&nbsp;`}</div>`).join('');
+
+const jobs = [];
+const wrap = document.getElementById('prints');
+for (const [k, name] of PRINTS){
+  const card = document.createElement('section'); card.className = 'card';
+  card.innerHTML = `<h2>${name}</h2>`;
+  for (const [cn, cc] of CASES){
+    const box = document.createElement('div'); box.className = 'case';
+    box.innerHTML = `<h3><i style="background:${cc}"></i>${cn}</h3>`;
+    for (const [label, inks] of [['Hoy', HOY], ['Propuesta', PROP]]){
+      const row = document.createElement('div'); row.className = 'row';
+      row.innerHTML = `<span>${label}</span>`;
+      inks.forEach(([n, hex], i) => {
+        const o = document.createElement('div'); o.className = 'orb' + (label === 'Propuesta' && CHG.has(i) ? ' chg' : '');
+        o.title = `${n} sobre ${cn.toLowerCase()}`;
+        const cv = document.createElement('canvas'); cv.width = cv.height = 200; o.appendChild(cv); row.appendChild(o);
+        jobs.push([cv, k, cc, hex]);
+      });
+      box.appendChild(row);
+    }
+    card.appendChild(box);
+  }
+  wrap.appendChild(card);
+}
+// one orb per frame, so the page stays responsive while the big tiles are drawn the first time
+(function next(){
+  const j = jobs.shift(); if (!j) return;
+  const [cv, k, cc, hex] = j;
+  drawPatternOrb(cv, patDefaults(k), cc, hex);
+  requestAnimationFrame(next);
+})();
+</script>
+</body></html>

@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Taller Model D</title>
+<title>Iconic Synth</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <meta name="description" content="Un ícono. Infinitas interpretaciones. Armá tu propia versión del sintetizador en 3D.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -60,6 +60,8 @@ nav.top{position:fixed;z-index:20;top:env(safe-area-inset-top,0px);left:0;right:
 .viewport{position:absolute;inset:0}
 .viewport canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 .viewport canvas:active{cursor:grabbing}
+/* while the scene dissolves into the next one, the page's own colours follow at the same pace */
+html.scene-shift :is(body,body *:not(canvas,svg *)){transition:background-color var(--scene-fade) ease,color var(--scene-fade) ease,border-color var(--scene-fade) ease,box-shadow var(--scene-fade) ease !important}
 .loading{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;font-size:14px;color:var(--muted)}
 .hover-tag{position:absolute;pointer-events:none;font-size:12px;font-weight:500;background:var(--ink);color:var(--on-ink);padding:4px 9px;border-radius:8px;transform:translate(12px,-30px);white-space:nowrap}
 .toast{position:absolute;z-index:4;left:50%;top:calc(var(--nav) + env(safe-area-inset-top,0px) + 4px);transform:translate(-50%,-4px);margin:0;max-width:min(560px,calc(100vw - 32px));text-align:center;font-size:13px;color:var(--muted);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
@@ -108,9 +110,10 @@ nav.top{position:fixed;z-index:20;top:env(safe-area-inset-top,0px);left:0;right:
 @keyframes pop-content{from{opacity:0;transform:translateY(6px)}}
 /* an open panel is very light glass, so the instrument keeps showing through; the fills inside turn translucent
    too, or they would read as opaque patches on it */
-.pop.glass{--glass:rgba(255,255,255,.52);--surface:rgba(255,255,255,.7);--surface-2:rgba(16,16,20,.05);--surface-3:rgba(16,16,20,.09);--line:rgba(16,16,20,.09);--ring:#efeff1;backdrop-filter:blur(32px) saturate(1.7);-webkit-backdrop-filter:blur(32px) saturate(1.7)}
-:root[data-theme="dark"] .pop.glass{--glass:rgba(20,20,23,.36);--surface:rgba(255,255,255,.16);--surface-2:rgba(255,255,255,.08);--surface-3:rgba(255,255,255,.13);--line:rgba(255,255,255,.1);--ring:#2b2b30}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .pop.glass{--glass:rgba(20,20,23,.36);--surface:rgba(255,255,255,.16);--surface-2:rgba(255,255,255,.08);--surface-3:rgba(255,255,255,.13);--line:rgba(255,255,255,.1);--ring:#2b2b30}}
+/* the save card wears the same glass (the save-pop rule below takes its background from --glass) */
+.pop.glass,.save-pop{--glass:rgba(255,255,255,.52);--surface:rgba(255,255,255,.7);--surface-2:rgba(16,16,20,.05);--surface-3:rgba(16,16,20,.09);--line:rgba(16,16,20,.09);--ring:#efeff1;backdrop-filter:blur(32px) saturate(1.7);-webkit-backdrop-filter:blur(32px) saturate(1.7)}
+:root[data-theme="dark"] .pop.glass,:root[data-theme="dark"] .save-pop{--glass:rgba(20,20,23,.36);--surface:rgba(255,255,255,.16);--surface-2:rgba(255,255,255,.08);--surface-3:rgba(255,255,255,.13);--line:rgba(255,255,255,.1);--ring:#2b2b30}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .pop.glass,:root:not([data-theme="light"]) .save-pop{--glass:rgba(20,20,23,.36);--surface:rgba(255,255,255,.16);--surface-2:rgba(255,255,255,.08);--surface-3:rgba(255,255,255,.13);--line:rgba(255,255,255,.1);--ring:#2b2b30}}
 /* a section title reads first; what is chosen in it follows, quieter */
 .pop-title{margin:0;font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
 .pop-title b{font-weight:500;font-size:14px;letter-spacing:0;color:var(--muted);margin-left:8px}
@@ -328,16 +331,26 @@ nav.top{position:fixed;z-index:20;top:env(safe-area-inset-top,0px);left:0;right:
 .status.err{color:var(--danger)}
 
 /* save popover: a preview of the picture that goes to the gallery, the version's name, then who made it */
-.save-pop{margin:auto;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;border:none;border-radius:20px;padding:24px;background:var(--surface);color:var(--ink);box-shadow:var(--pop-shadow)}
-:root[data-theme="dark"] .save-pop,:root[data-theme="dark"] .viewer{background:var(--surface-2)}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .save-pop,:root:not([data-theme="light"]) .viewer{background:var(--surface-2)}}
+.save-pop{margin:auto;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;border:none;border-radius:20px;padding:24px;background:var(--glass);color:var(--ink);box-shadow:var(--pop-shadow)}
+:root[data-theme="dark"] .viewer{background:var(--surface-2)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .viewer{background:var(--surface-2)}}
 /* on that lifted card the fields go one step lighter, or they would be the card colour and disappear */
 :root[data-theme="dark"] .save-pop .field :is(input,select){background:var(--surface-3)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .save-pop .field :is(input,select){background:var(--surface-3)}}
-:root[data-theme="dark"] .save-pop .field :is(input,select):focus{background:var(--surface)}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .save-pop .field :is(input,select):focus{background:var(--surface)}}
-.save-pop::backdrop,.viewer::backdrop{background:rgba(12,12,14,.34)}
-.save-pop h3{margin:0 0 4px;font-weight:600;font-size:17px;letter-spacing:-.01em}
+:root[data-theme="dark"] .save-pop .field :is(input,select):focus{background:var(--surface-3)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .save-pop .field :is(input,select):focus{background:var(--surface-3)}}
+/* on the glass a field keeps its fill when it is active (white would flash against the scene); the ink border marks it */
+.save-pop .field :is(input,select):focus{background:var(--surface-2)}
+.viewer::backdrop{background:rgba(12,12,14,.34)}
+/* the save card keeps the stage undimmed behind its glass, as the bar's panels do */
+.save-pop::backdrop{background:transparent}
+/* over the glass, the grays are the ink itself, thinned: they take on the scene's colour instead of going dull, and read
+   as clearly in the warm golden hour as in the studio or at night */
+.save-pop{--muted:color-mix(in srgb,var(--ink) 68%,transparent);--faint:color-mix(in srgb,var(--ink) 48%,transparent)}
+/* the way out, top right on both screens of the card (the form and the one after saving), drawn as the viewer's */
+.pop-close{position:absolute;top:14px;right:14px;z-index:1;width:32px;height:32px;border:none;border-radius:50%;background:var(--surface-3);color:var(--muted);font:inherit;font-size:18px;line-height:1;cursor:pointer;display:grid;place-items:center;transition:color .15s}
+.pop-close:hover{color:var(--ink)}
+.save-pop h3{padding-right:36px;margin:0 0 4px;font-weight:600;font-size:17px;letter-spacing:-.01em}
 .save-pop .lede{margin:0 0 16px;font-size:14px;color:var(--muted)}
 .save-pop .field + .field{margin-top:12px}
 .shot{border-radius:14px;overflow:hidden;background:var(--stage);aspect-ratio:16/10;display:grid;place-items:center;color:var(--faint);font-size:13px}
@@ -349,23 +362,32 @@ nav.top{position:fixed;z-index:20;top:env(safe-area-inset-top,0px);left:0;right:
 .handle{position:relative}
 .handle > span{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--faint);pointer-events:none}
 .handle input{padding-left:31px}
-/* where you're from: the country list and the city side by side (stacked on a phone) */
-.place-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:8px}
-@media (max-width:420px){.place-row{grid-template-columns:1fr}}
+/* the fields go two to a row, in the order the gallery card shows them: name and X account, then country and city
+   (one under the other on a phone). Inputs line up at the bottom even when a label takes two lines */
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end}
+.pair + .pair{margin-top:16px}
+.pair .field + .field{margin-top:0}
+@media (max-width:420px){.pair{grid-template-columns:1fr;gap:12px}}
+/* under the picture, the caption exactly as the gallery card will show it, kept up to date while the fields fill in */
+.shot-cap{margin:12px 2px 0;display:flex;flex-direction:column;gap:2px}
 .select{position:relative}
 .select::after{content:"";position:absolute;right:15px;top:50%;width:7px;height:7px;border:solid var(--muted);border-width:0 1.6px 1.6px 0;transform:translateY(-70%) rotate(45deg);pointer-events:none}
 .field select{font:inherit;font-size:15px;padding:11px 34px 11px 14px;border-radius:12px;border:1px solid transparent;background:var(--surface-2);color:var(--ink);width:100%;appearance:none;-webkit-appearance:none;cursor:pointer;text-overflow:ellipsis;transition:border-color .15s,background .15s}
 .field select:focus{border-color:var(--ink);background:var(--surface);outline:none}
 .field select.empty{color:var(--faint)}
 .field select option{color:var(--ink)}
-.field-note{margin:12px 0 0;font-size:12px;color:var(--faint)}
-#saveBtn{width:100%;margin-top:20px}
-.save-done{text-align:center;padding:8px 0 0}
+#saveBtn{width:100%;margin-top:22px}
+.save-done{text-align:center;padding:36px 0 0}
+.save-done h3{padding:0}
 .save-done .shot{margin-bottom:18px}
 .save-done h3{margin-bottom:6px}
 .save-done p{margin:0 0 20px;font-size:14px;color:var(--muted)}
-.btn-row{display:flex;gap:8px}
-.btn-row .btn{flex:1}
+/* once saved, the only thing left to do is share it: four networks side by side, each its mark over its name */
+.share{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.share a{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 4px 12px;border-radius:14px;background:var(--surface-3);color:var(--ink);text-decoration:none;font-size:13px;font-weight:500;line-height:1.2;transition:transform .15s,opacity .15s}
+.share a:hover{transform:translateY(-1px);opacity:.85}
+.share svg{display:block;width:24px;height:24px}
+@media (max-width:380px){.share a{font-size:12px;padding:12px 2px 10px}}
 
 /* screen 2: Galería, one screen wide and centered: the title, then the versions in rows that scroll down inside this
    screen, then the fine print. A full gallery holds up to 300 versions; as a sideways strip that ran about thirty screens. */
@@ -406,10 +428,6 @@ nav.top{position:fixed;z-index:20;top:env(safe-area-inset-top,0px);left:0;right:
 .card-title{display:flex;justify-content:space-between;align-items:baseline;gap:12px;min-width:0;margin:0}
 .card-title .nm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:15px;letter-spacing:-.01em}
 .card-title .xlink{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
-/* the workshop's sample versions wear an "Ejemplo" tag, where the X account would go on a visitor's card and next to the
-   title in the viewer, so nobody takes them for real visitors */
-.tag{flex:none;display:inline-block;font-size:11px;font-weight:500;letter-spacing:.02em;line-height:1.6;color:var(--muted);background:var(--surface-2);border-radius:999px;padding:1px 8px;white-space:nowrap}
-.v-info h3 .tag{margin-left:8px;vertical-align:middle;position:relative;top:-2px}
 .card-meta{display:flex;align-items:baseline;gap:6px;min-width:0;font-size:13px;color:var(--muted);margin:0}
 .card-meta > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card-meta.faint{color:var(--faint)}
@@ -448,6 +466,8 @@ nav.top{position:fixed;z-index:20;top:env(safe-area-inset-top,0px);left:0;right:
 .empty{width:min(560px,100%);margin-inline:auto;background:var(--surface-2);border-radius:18px;padding:56px 24px;color:var(--muted);text-align:center;font-size:14px}
 .empty strong{display:block;color:var(--ink);font-size:16px;font-weight:600;margin-bottom:6px}
 .legal{margin:auto auto 0;max-width:72ch;text-align:center;text-wrap:balance;color:var(--faint);font-size:12px}
+/* the signature from Buenos Aires stands apart from the fine print above it */
+.legal .made{display:block;margin-top:14px}
 /* contact, at the foot of the gallery above the fine print: one line and the address as a pill that opens the mail app */
 .contact{margin:auto auto 0;padding-top:20px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
 .contact p{margin:0;color:var(--muted);font-size:15px;text-wrap:balance}
@@ -534,7 +554,7 @@ nav.top{position:fixed;z-index:20;top:env(safe-area-inset-top,0px);left:0;right:
 @media (max-width:420px){
   .tabs a{padding:7px 9px;font-size:13px}
 }
-/* opening title: "Un ícono / Infinitas interpretaciones" writes in word by word, alone on the card, one sentence
+/* opening title: "Un ícono / Infinitas versiones" writes in word by word, alone on the card, one sentence
    per line (a sentence too wide for the screen shrinks the line, it never breaks). On the way out the letters turn into
    windows onto the instrument and grow past the edges while the camera flight begins (.intro-mask, below).
    Nothing animates until .go (added once the two display fonts are ready, or after 0.9s at most). */
@@ -546,8 +566,6 @@ nav.top{position:fixed;z-index:20;top:env(safe-area-inset-top,0px);left:0;right:
 .intro-sub .s{display:block;white-space:nowrap}
 .intro-sub .w{display:inline-block;opacity:0;transform:translateY(.4em);filter:blur(10px)}
 .intro.go .intro-sub .w{animation:intro-in 1.1s cubic-bezier(.16,1,.3,1) calc(.3s + var(--i)*170ms) forwards}
-.intro-note{position:absolute;left:16px;right:16px;bottom:calc(28px + env(safe-area-inset-bottom,0px));margin:0;text-align:center;font-size:12px;color:var(--faint);opacity:0}
-.intro.go .intro-note{animation:intro-in .9s ease 1.5s forwards}
 /* the window: a white copy of the card laid right under it, where the letters are see-through (screen blending lets
    black show what is behind). The card fades, so the letters now show the instrument; they then grow from the middle
    of the second line while the copy fades and the camera flies in */
@@ -585,7 +603,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
 .tipo-lab button:hover{color:var(--ink);background:var(--surface-3)}
 .tipo-lab button[aria-pressed="true"]{background:var(--ink);color:var(--on-ink)}
 .tipo-lab .cap{font-size:12px;color:var(--faint)}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.intro-inner,.intro-sub .w,.intro-note{opacity:1;transform:none;filter:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.intro-inner,.intro-sub .w{opacity:1;transform:none;filter:none}}
 </style>
 
 
@@ -637,9 +655,8 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
 </script>
 <div class="intro" id="intro" title="Tocá para entrar" data-i18n-attr="title:intro.hint">
   <div class="intro-inner">
-    <h1 class="intro-sub" aria-label="Un ícono, infinitas interpretaciones" data-i18n-words="intro.sub"><span aria-hidden="true"><span class="s"><span class="w" style="--i:0">Un</span> <span class="w" style="--i:1">ícono</span></span> <span class="s"><span class="w" style="--i:2">Infinitas</span> <span class="w" style="--i:3">interpretaciones</span></span></span></h1>
+    <h1 class="intro-sub" aria-label="Un ícono, infinitas versiones" data-i18n-words="intro.sub"><span aria-hidden="true"><span class="s"><span class="w" style="--i:0">Un</span> <span class="w" style="--i:1">ícono</span></span> <span class="s"><span class="w" style="--i:2">Infinitas</span> <span class="w" style="--i:3">versiones</span></span></span></h1>
   </div>
-  <p class="intro-note" data-i18n="intro.note">Proyecto independiente de fans · no afiliado a Moog Music</p>
 </div>
 <div class="tipo-lab glass" id="tipoLab" role="group" aria-label="Direcciones tipográficas" hidden>
   <div class="row">
@@ -760,8 +777,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       nameplate: ['Placa del nombre', '']
     },
     s: {
-      'intro.hint': 'Tocá para entrar', 'intro.sub': [['Un','ícono'],['Infinitas','interpretaciones']],
-      'intro.note': 'Proyecto independiente de fans · no afiliado a Moog Music',
+      'intro.hint': 'Tocá para entrar', 'intro.sub': [['Un','ícono'],['Infinitas','versiones']],
       'nav': 'Secciones', 'tab.taller': 'Creá tu versión', 'tab.gallery': 'Galería', 'lang': 'Idioma',
       'music.label': 'Música de fondo', 'music.mute': 'Silenciar la música', 'music.unmute': 'Activar la música',
       'music.lbl': 'Así suena', 'music.next': 'Siguiente tema',
@@ -778,23 +794,22 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'bar': 'Personalizar', 'bar.color': 'Color de la pieza elegida', 'bar.material': 'Material de todo el instrumento',
       'bar.texture': 'Textura de todo el instrumento', 'more': 'Más opciones', 'save': 'Guardar',
       'ztab.all': 'Todo', 'ztab.case': 'Carcasa', 'zgroup.case': 'Carcasa, pieza por pieza', 'zgroup.ctrl': 'Controles', 'zgroup.keys': 'Teclado',
-      'gallery.sub': 'Estas son las versiones del Minimoog que creó la comunidad.',
+      'gallery.sub': 'Estas son las versiones del Minimoog que creó la comunidad',
       'gallery.empty': '<strong>Todavía no hay versiones guardadas.</strong>Vestí la carcasa y tocá “Guardar en la galería” para inaugurarla.',
-      'legal': 'Este es un proyecto independiente, un homenaje a este hermoso instrumento.<br>Minimoog y Model D son marcas de Moog Music Inc.',
+      'legal': 'Este es un proyecto independiente, un homenaje a este hermoso instrumento.<br>Minimoog y Model D son marcas de Moog Music Inc.<span class="made">Hecho con cariño ❤️ desde Buenos Aires, Argentina</span>',
       'contact': '¿Ideas, comentarios o ganas de charlar?',
       'save.title': 'Compartí tu Minimoog', 'save.lede': 'Guardá tu diseño del Minimoog y compartilo con otros amantes de este maravilloso instrumento.',
       'save.about': 'Sobre vos', 'save.name': 'Nombre o apodo', 'save.namePh': 'Cómo querés aparecer',
-      'save.origin': '¿De dónde sos?', 'opt': '· opcional', 'save.originPh': 'Buenos Aires', 'save.country': 'País', 'save.city': 'Ciudad', 'card.example': 'Ejemplo', 'save.x': 'Tu cuenta de X',
-      'save.xPh': 'usuario', 'save.public': 'Todo lo que pongas acá se ve públicamente en la galería.', 'save.btn': 'Guardar en la galería',
+      'opt': '· opcional', 'save.originPh': 'Buenos Aires', 'save.country': 'País', 'save.city': 'Ciudad', 'save.x': 'Cuenta de X',
+      'save.xPh': 'usuario', 'save.btn': 'Guardar en la galería',
       'done.title': '¡Listo!', 'done.text': 'Cualquiera la puede abrir y usar de base para la suya.',
-      'done.keep': 'Seguir editando', 'done.see': 'Ver en la galería',
-      'v.prev': 'Versión anterior', 'v.next': 'Versión siguiente', 'close': 'Cerrar', 'v.from': 'Desde', 'v.x': 'En X', 'v.saved': 'Guardada',
-      'v.open': 'Abrir en el taller', 'v.del': 'Borrar', 'v.delConfirm': '¿Borrar? Tocá de nuevo para confirmar', 'v.pos': '{i} de {n}',
+      'v.prev': 'Versión anterior', 'v.next': 'Versión siguiente', 'close': 'Cerrar', 'v.from': 'Desde', 'v.x': 'En X',
+      'v.open': 'Abrir en editor', 'v.pos': '{i} de {n}',
       'shot.loading': 'El visor 3D todavía está cargando…', 'shot.fail': 'No se pudo generar la vista previa.',
       'err.unexpected': 'Error inesperado en el visor 3D.', 'err.viewer': 'No se pudo cargar el visor 3D. Revisá tu conexión y recargá la página.',
       'err.model': 'No se pudo cargar el modelo 3D. Recargá la página.', 'err.start': 'El visor 3D falló al arrancar.',
       'err.slow': 'El visor 3D está tardando demasiado en cargar.',
-      'by': 'Model D de {a}', 'caption': 'Taller Model D',
+      'by': 'Model D de {a}', 'caption': 'Iconic Synth',
       'count': {one: '{n} versión', other: '{n} versiones'},
       'card.view': 'Ver en grande la versión de {a}', 'card.noPreview': 'Sin vista previa',
       'opened': 'Abriste la versión de {a}. Cambiale lo que quieras y guardala como tuya.',
@@ -802,7 +817,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'save.needName': 'Contanos cómo querés aparecer: tu nombre o apodo.',
       'save.badX': 'Ese usuario de X no es válido: solo letras, números y guion bajo, hasta 15.',
       'save.wait3d': 'Esperá a que termine de cargar el visor 3D.', 'save.saving': 'Guardando…',
-      'save.ok': 'Tu Minimoog ya está en la galería.', 'save.okTitle': 'Tu Minimoog ya está en la galería',
+      'save.ok': 'Tu Minimoog ya está en la galería.', 'save.okTitle': '¡Ya compartiste tu versión en la galería!', 'share.text': 'Armé mi propia versión del Minimoog. Hacé la tuya:', 'share.on': 'Compartir en {n}', 'share.copied': 'Texto copiado: pegalo en Instagram.',
       'save.readonly': 'Tu acceso a esta página es de solo lectura, así que no podés guardar.',
       'save.full': 'La galería está llena. Pedile a quien administra la página que libere espacio.',
       'save.tooMany': 'Guardaste varias versiones seguidas. Probá de nuevo en un rato.',
@@ -843,8 +858,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       nameplate: ['Nameplate', '']
     },
     s: {
-      'intro.hint': 'Tap to enter', 'intro.sub': [['One','icon'],['Infinite','interpretations']],
-      'intro.note': 'Independent fan project · not affiliated with Moog Music',
+      'intro.hint': 'Tap to enter', 'intro.sub': [['One','icon'],['Infinite','versions']],
       'nav': 'Sections', 'tab.taller': 'Make your own', 'tab.gallery': 'Gallery', 'lang': 'Language',
       'music.label': 'Background music', 'music.mute': 'Mute the music', 'music.unmute': 'Play the music',
       'music.lbl': 'Hear it', 'music.next': 'Next song',
@@ -861,23 +875,22 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'bar': 'Customize', 'bar.color': 'Color of the selected part', 'bar.material': 'Material for the whole instrument',
       'bar.texture': 'Texture for the whole instrument', 'more': 'More options', 'save': 'Save',
       'ztab.all': 'All', 'ztab.case': 'Case', 'zgroup.case': 'Case, part by part', 'zgroup.ctrl': 'Controls', 'zgroup.keys': 'Keyboard',
-      'gallery.sub': 'These are the Minimoog versions the community has created.',
+      'gallery.sub': 'These are the Minimoog versions the community has created',
       'gallery.empty': '<strong>No saved versions yet.</strong>Dress up the case and tap “Save to gallery” to be the first.',
-      'legal': 'This is an independent project, a tribute to this beautiful instrument.<br>Minimoog and Model D are trademarks of Moog Music Inc.',
+      'legal': 'This is an independent project, a tribute to this beautiful instrument.<br>Minimoog and Model D are trademarks of Moog Music Inc.<span class="made">Made with love ❤️ from Buenos Aires, Argentina</span>',
       'contact': 'Ideas, feedback, or just want to chat?',
       'save.title': 'Share your Minimoog', 'save.lede': 'Save your Minimoog design and share it with other lovers of this wonderful instrument.',
       'save.about': 'About you', 'save.name': 'Name or nickname', 'save.namePh': 'How you want to appear',
-      'save.origin': 'Where are you from?', 'opt': '· optional', 'save.originPh': 'London', 'save.country': 'Country', 'save.city': 'City', 'card.example': 'Example', 'save.x': 'Your X account',
-      'save.xPh': 'username', 'save.public': 'Everything you enter here is shown publicly in the gallery.', 'save.btn': 'Save to gallery',
+      'opt': '· optional', 'save.originPh': 'London', 'save.country': 'Country', 'save.city': 'City', 'save.x': 'X account',
+      'save.xPh': 'username', 'save.btn': 'Save to gallery',
       'done.title': 'Done!', 'done.text': 'Anyone can open it and use it as a starting point for their own.',
-      'done.keep': 'Keep editing', 'done.see': 'See it in the gallery',
-      'v.prev': 'Previous version', 'v.next': 'Next version', 'close': 'Close', 'v.from': 'From', 'v.x': 'On X', 'v.saved': 'Saved',
-      'v.open': 'Open in the workshop', 'v.del': 'Delete', 'v.delConfirm': 'Delete? Tap again to confirm', 'v.pos': '{i} of {n}',
+      'v.prev': 'Previous version', 'v.next': 'Next version', 'close': 'Close', 'v.from': 'From', 'v.x': 'On X',
+      'v.open': 'Open in editor', 'v.pos': '{i} of {n}',
       'shot.loading': 'The 3D viewer is still loading…', 'shot.fail': 'Couldn’t generate the preview.',
       'err.unexpected': 'Unexpected error in the 3D viewer.', 'err.viewer': 'Couldn’t load the 3D viewer. Check your connection and reload the page.',
       'err.model': 'Couldn’t load the 3D model. Reload the page.', 'err.start': 'The 3D viewer failed to start.',
       'err.slow': 'The 3D viewer is taking too long to load.',
-      'by': 'Model D by {a}', 'caption': 'Model D Workshop',
+      'by': 'Model D by {a}', 'caption': 'Iconic Synth',
       'count': {one: '{n} version', other: '{n} versions'},
       'card.view': 'View {a}’s version large', 'card.noPreview': 'No preview',
       'opened': 'You opened {a}’s version. Change whatever you like and save it as your own.',
@@ -885,7 +898,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'save.needName': 'Tell us how you want to appear: your name or nickname.',
       'save.badX': 'That X username isn’t valid: only letters, numbers and underscores, up to 15.',
       'save.wait3d': 'Wait for the 3D viewer to finish loading.', 'save.saving': 'Saving…',
-      'save.ok': 'Your Minimoog is in the gallery.', 'save.okTitle': 'Your Minimoog is in the gallery',
+      'save.ok': 'Your Minimoog is in the gallery.', 'save.okTitle': 'You’ve shared your version in the gallery!', 'share.text': 'I made my own version of the Minimoog. Make yours:', 'share.on': 'Share on {n}', 'share.copied': 'Text copied: paste it on Instagram.',
       'save.readonly': 'Your access to this page is read-only, so you can’t save.',
       'save.full': 'The gallery is full. Ask whoever runs the page to free up some space.',
       'save.tooMany': 'You’ve saved several versions in a row. Try again in a little while.',
@@ -926,8 +939,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       nameplate: ['Placa do nome', '']
     },
     s: {
-      'intro.hint': 'Toque para entrar', 'intro.sub': [['Um','ícone'],['Infinitas','interpretações']],
-      'intro.note': 'Projeto independente de fãs · sem vínculo com a Moog Music',
+      'intro.hint': 'Toque para entrar', 'intro.sub': [['Um','ícone'],['Infinitas','versões']],
       'nav': 'Seções', 'tab.taller': 'Crie sua versão', 'tab.gallery': 'Galeria', 'lang': 'Idioma',
       'music.label': 'Música de fundo', 'music.mute': 'Silenciar a música', 'music.unmute': 'Ativar a música',
       'music.lbl': 'Ouça como soa', 'music.next': 'Próxima faixa',
@@ -944,23 +956,22 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'bar': 'Personalizar', 'bar.color': 'Cor da peça escolhida', 'bar.material': 'Material do instrumento inteiro',
       'bar.texture': 'Textura do instrumento inteiro', 'more': 'Mais opções', 'save': 'Salvar',
       'ztab.all': 'Tudo', 'ztab.case': 'Carcaça', 'zgroup.case': 'Carcaça, peça por peça', 'zgroup.ctrl': 'Controles', 'zgroup.keys': 'Teclado',
-      'gallery.sub': 'Estas são as versões do Minimoog que a comunidade criou.',
+      'gallery.sub': 'Estas são as versões do Minimoog que a comunidade criou',
       'gallery.empty': '<strong>Ainda não há versões salvas.</strong>Vista a carcaça e toque em “Salvar na galeria” para inaugurá-la.',
-      'legal': 'Este é um projeto independente, uma homenagem a este belo instrumento.<br>Minimoog e Model D são marcas da Moog Music Inc.',
+      'legal': 'Este é um projeto independente, uma homenagem a este belo instrumento.<br>Minimoog e Model D são marcas da Moog Music Inc.<span class="made">Feito com carinho ❤️ em Buenos Aires, Argentina</span>',
       'contact': 'Ideias, comentários ou vontade de bater um papo?',
       'save.title': 'Compartilhe seu Minimoog', 'save.lede': 'Salve o design do seu Minimoog e compartilhe com outros apaixonados por este instrumento maravilhoso.',
       'save.about': 'Sobre você', 'save.name': 'Nome ou apelido', 'save.namePh': 'Como você quer aparecer',
-      'save.origin': 'De onde você é?', 'opt': '· opcional', 'save.originPh': 'São Paulo', 'save.country': 'País', 'save.city': 'Cidade', 'card.example': 'Exemplo', 'save.x': 'Sua conta no X',
-      'save.xPh': 'usuário', 'save.public': 'Tudo o que você colocar aqui aparece publicamente na galeria.', 'save.btn': 'Salvar na galeria',
+      'opt': '· opcional', 'save.originPh': 'São Paulo', 'save.country': 'País', 'save.city': 'Cidade', 'save.x': 'Conta no X',
+      'save.xPh': 'usuário', 'save.btn': 'Salvar na galeria',
       'done.title': 'Pronto!', 'done.text': 'Qualquer pessoa pode abrir e usar como base para a sua.',
-      'done.keep': 'Continuar editando', 'done.see': 'Ver na galeria',
-      'v.prev': 'Versão anterior', 'v.next': 'Próxima versão', 'close': 'Fechar', 'v.from': 'De', 'v.x': 'No X', 'v.saved': 'Salva em',
-      'v.open': 'Abrir na oficina', 'v.del': 'Apagar', 'v.delConfirm': 'Apagar? Toque de novo para confirmar', 'v.pos': '{i} de {n}',
+      'v.prev': 'Versão anterior', 'v.next': 'Próxima versão', 'close': 'Fechar', 'v.from': 'De', 'v.x': 'No X',
+      'v.open': 'Abrir no editor', 'v.pos': '{i} de {n}',
       'shot.loading': 'O visualizador 3D ainda está carregando…', 'shot.fail': 'Não foi possível gerar a prévia.',
       'err.unexpected': 'Erro inesperado no visualizador 3D.', 'err.viewer': 'Não foi possível carregar o visualizador 3D. Verifique sua conexão e recarregue a página.',
       'err.model': 'Não foi possível carregar o modelo 3D. Recarregue a página.', 'err.start': 'O visualizador 3D falhou ao iniciar.',
       'err.slow': 'O visualizador 3D está demorando demais para carregar.',
-      'by': 'Model D de {a}', 'caption': 'Oficina Model D',
+      'by': 'Model D de {a}', 'caption': 'Iconic Synth',
       'count': {one: '{n} versão', other: '{n} versões'},
       'card.view': 'Ver em tamanho grande a versão de {a}', 'card.noPreview': 'Sem prévia',
       'opened': 'Você abriu a versão de {a}. Mude o que quiser e salve como sua.',
@@ -968,7 +979,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'save.needName': 'Conte como você quer aparecer: seu nome ou apelido.',
       'save.badX': 'Esse usuário do X não é válido: só letras, números e sublinhado, até 15.',
       'save.wait3d': 'Espere o visualizador 3D terminar de carregar.', 'save.saving': 'Salvando…',
-      'save.ok': 'Seu Minimoog já está na galeria.', 'save.okTitle': 'Seu Minimoog já está na galeria',
+      'save.ok': 'Seu Minimoog já está na galeria.', 'save.okTitle': 'Você já compartilhou sua versão na galeria!', 'share.text': 'Fiz minha própria versão do Minimoog. Faça a sua:', 'share.on': 'Compartilhar no {n}', 'share.copied': 'Texto copiado: cole no Instagram.',
       'save.readonly': 'Seu acesso a esta página é somente leitura, então você não pode salvar.',
       'save.full': 'A galeria está cheia. Peça a quem administra a página para liberar espaço.',
       'save.tooMany': 'Você salvou várias versões seguidas. Tente de novo daqui a pouco.',
@@ -1009,8 +1020,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       nameplate: ['Табличка с названием', '']
     },
     s: {
-      'intro.hint': 'Нажмите, чтобы войти', 'intro.sub': [['Одна','икона'],['Бесконечные','интерпретации']],
-      'intro.note': 'Независимый фанатский проект · не связан с Moog Music',
+      'intro.hint': 'Нажмите, чтобы войти', 'intro.sub': [['Одна','икона'],['Бесконечные','версии']],
       'nav': 'Разделы', 'tab.taller': 'Своя версия', 'tab.gallery': 'Галерея', 'lang': 'Язык',
       'music.label': 'Фоновая музыка', 'music.mute': 'Выключить музыку', 'music.unmute': 'Включить музыку',
       'music.lbl': 'Так он звучит', 'music.next': 'Следующий трек',
@@ -1027,23 +1037,22 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'bar': 'Настройка', 'bar.color': 'Цвет выбранной детали', 'bar.material': 'Материал всего инструмента',
       'bar.texture': 'Текстура всего инструмента', 'more': 'Другие параметры', 'save': 'Сохранить',
       'ztab.all': 'Всё', 'ztab.case': 'Корпус', 'zgroup.case': 'Корпус по деталям', 'zgroup.ctrl': 'Управление', 'zgroup.keys': 'Клавиатура',
-      'gallery.sub': 'Это версии Minimoog, которые создало сообщество.',
+      'gallery.sub': 'Это версии Minimoog, которые создало сообщество',
       'gallery.empty': '<strong>Сохранённых версий пока нет.</strong>Оформите корпус и нажмите «Сохранить в галерею», чтобы стать первым.',
-      'legal': 'Это независимый проект — дань уважения этому прекрасному инструменту.<br>Minimoog и Model D — товарные знаки Moog Music Inc.',
+      'legal': 'Это независимый проект — дань уважения этому прекрасному инструменту.<br>Minimoog и Model D — товарные знаки Moog Music Inc.<span class="made">Сделано с любовью ❤️ в Буэнос-Айресе, Аргентина</span>',
       'contact': 'Есть идеи, отзывы или просто хочется поболтать?',
       'save.title': 'Поделитесь своим Minimoog', 'save.lede': 'Сохраните свой дизайн Minimoog и поделитесь им с другими поклонниками этого чудесного инструмента.',
       'save.about': 'О вас', 'save.name': 'Имя или ник', 'save.namePh': 'Как вас подписать',
-      'save.origin': 'Откуда вы?', 'opt': '· необязательно', 'save.originPh': 'Москва', 'save.country': 'Страна', 'save.city': 'Город', 'card.example': 'Пример', 'save.x': 'Ваш аккаунт в X',
-      'save.xPh': 'имя_пользователя', 'save.public': 'Всё, что вы здесь укажете, будет видно всем в галерее.', 'save.btn': 'Сохранить в галерею',
+      'opt': '· необязательно', 'save.originPh': 'Москва', 'save.country': 'Страна', 'save.city': 'Город', 'save.x': 'Аккаунт в X',
+      'save.xPh': 'имя_пользователя', 'save.btn': 'Сохранить в галерею',
       'done.title': 'Готово!', 'done.text': 'Любой может открыть её и взять за основу для своей.',
-      'done.keep': 'Продолжить', 'done.see': 'Смотреть в галерее',
-      'v.prev': 'Предыдущая версия', 'v.next': 'Следующая версия', 'close': 'Закрыть', 'v.from': 'Откуда', 'v.x': 'В X', 'v.saved': 'Сохранено',
-      'v.open': 'Открыть в мастерской', 'v.del': 'Удалить', 'v.delConfirm': 'Удалить? Нажмите ещё раз для подтверждения', 'v.pos': '{i} из {n}',
+      'v.prev': 'Предыдущая версия', 'v.next': 'Следующая версия', 'close': 'Закрыть', 'v.from': 'Откуда', 'v.x': 'В X',
+      'v.open': 'Открыть в редакторе', 'v.pos': '{i} из {n}',
       'shot.loading': '3D-просмотр ещё загружается…', 'shot.fail': 'Не удалось создать превью.',
       'err.unexpected': 'Непредвиденная ошибка 3D-просмотра.', 'err.viewer': 'Не удалось загрузить 3D-просмотр. Проверьте подключение и перезагрузите страницу.',
       'err.model': 'Не удалось загрузить 3D-модель. Перезагрузите страницу.', 'err.start': 'Не удалось запустить 3D-просмотр.',
       'err.slow': '3D-просмотр загружается слишком долго.',
-      'by': 'Model D — {a}', 'caption': 'Мастерская Model D',
+      'by': 'Model D — {a}', 'caption': 'Iconic Synth',
       'count': {one: '{n} версия', few: '{n} версии', many: '{n} версий', other: '{n} версии'},
       'card.view': 'Открыть крупно: версия {a}', 'card.noPreview': 'Нет превью',
       'opened': 'Вы открыли версию автора {a}. Измените что угодно и сохраните как свою.',
@@ -1051,7 +1060,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'save.needName': 'Укажите, как вас подписать: имя или ник.',
       'save.badX': 'Недопустимое имя пользователя X: только латинские буквы, цифры и подчёркивание, до 15 символов.',
       'save.wait3d': 'Дождитесь загрузки 3D-просмотра.', 'save.saving': 'Сохраняем…',
-      'save.ok': 'Ваш Minimoog уже в галерее.', 'save.okTitle': 'Ваш Minimoog уже в галерее',
+      'save.ok': 'Ваш Minimoog уже в галерее.', 'save.okTitle': 'Вы поделились своей версией в галерее!', 'share.text': 'Моя версия Minimoog. Создайте свою:', 'share.on': 'Поделиться в {n}', 'share.copied': 'Текст скопирован: вставьте его в Instagram.',
       'save.readonly': 'У вас доступ к странице только для чтения, поэтому сохранить нельзя.',
       'save.full': 'Галерея заполнена. Попросите администратора страницы освободить место.',
       'save.tooMany': 'Вы сохранили несколько версий подряд. Попробуйте снова чуть позже.',
@@ -1092,8 +1101,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       nameplate: ['ネームプレート', '']
     },
     s: {
-      'intro.hint': 'タップして入る', 'intro.sub': [['ひとつの','アイコン'],['無限の','解釈']],
-      'intro.note': 'ファンによる非公式プロジェクト · Moog Musicとは無関係です',
+      'intro.hint': 'タップして入る', 'intro.sub': [['ひとつの','アイコン'],['無限の','バージョン']],
       'nav': 'セクション', 'tab.taller': 'カスタマイズ', 'tab.gallery': 'ギャラリー', 'lang': '言語',
       'music.label': 'BGM', 'music.mute': '音楽をミュート', 'music.unmute': '音楽を再生',
       'music.lbl': 'このサウンド', 'music.next': '次の曲',
@@ -1110,23 +1118,22 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'bar': 'カスタマイズ', 'bar.color': '選択したパーツの色', 'bar.material': '楽器全体の素材',
       'bar.texture': '楽器全体のテクスチャ', 'more': 'その他のオプション', 'save': '保存',
       'ztab.all': 'すべて', 'ztab.case': 'ケース', 'zgroup.case': 'ケース（パーツ別）', 'zgroup.ctrl': 'コントロール', 'zgroup.keys': '鍵盤',
-      'gallery.sub': 'コミュニティが作ったMinimoogのバージョンです。',
+      'gallery.sub': 'コミュニティが作ったMinimoogのバージョンです',
       'gallery.empty': '<strong>保存されたバージョンはまだありません。</strong>ケースをデザインして「ギャラリーに保存」をタップし、最初の1台を飾りましょう。',
-      'legal': 'この美しい楽器に捧げる独立プロジェクトです。<br>MinimoogおよびModel DはMoog Music Inc.の商標です。',
+      'legal': 'この美しい楽器に捧げる独立プロジェクトです。<br>MinimoogおよびModel DはMoog Music Inc.の商標です。<span class="made">アルゼンチン・ブエノスアイレスより、愛をこめて ❤️</span>',
       'contact': 'アイデアやご感想、おしゃべりも大歓迎です。',
       'save.title': 'あなたのMinimoogをシェア', 'save.lede': 'Minimoogのデザインを保存して、この素晴らしい楽器を愛する人たちとシェアしましょう。',
       'save.about': 'あなたについて', 'save.name': '名前またはニックネーム', 'save.namePh': '表示される名前',
-      'save.origin': 'どこから？', 'opt': '· 任意', 'save.originPh': '東京', 'save.country': '国・地域', 'save.city': '都市', 'card.example': '作例', 'save.x': 'Xアカウント',
-      'save.xPh': 'ユーザー名', 'save.public': 'ここに入力した内容はギャラリーで公開されます。', 'save.btn': 'ギャラリーに保存',
+      'opt': '· 任意', 'save.originPh': '東京', 'save.country': '国・地域', 'save.city': '都市', 'save.x': 'Xアカウント',
+      'save.xPh': 'ユーザー名', 'save.btn': 'ギャラリーに保存',
       'done.title': '完了！', 'done.text': '誰でも開いて、自分の1台のベースにできます。',
-      'done.keep': '編集を続ける', 'done.see': 'ギャラリーで見る',
-      'v.prev': '前のバージョン', 'v.next': '次のバージョン', 'close': '閉じる', 'v.from': '出身', 'v.x': 'X', 'v.saved': '保存日',
-      'v.open': 'ワークショップで開く', 'v.del': '削除', 'v.delConfirm': '削除しますか？もう一度タップで確定', 'v.pos': '{i} / {n}',
+      'v.prev': '前のバージョン', 'v.next': '次のバージョン', 'close': '閉じる', 'v.from': '出身', 'v.x': 'X',
+      'v.open': 'エディターで開く', 'v.pos': '{i} / {n}',
       'shot.loading': '3Dビューアーを読み込み中…', 'shot.fail': 'プレビューを生成できませんでした。',
       'err.unexpected': '3Dビューアーで予期しないエラーが発生しました。', 'err.viewer': '3Dビューアーを読み込めませんでした。接続を確認して、ページを再読み込みしてください。',
       'err.model': '3Dモデルを読み込めませんでした。ページを再読み込みしてください。', 'err.start': '3Dビューアーの起動に失敗しました。',
       'err.slow': '3Dビューアーの読み込みに時間がかかっています。',
-      'by': '{a}のModel D', 'caption': 'Model Dワークショップ',
+      'by': '{a}のModel D', 'caption': 'Iconic Synth',
       'count': {other: '{n}件'},
       'card.view': '{a}のバージョンを拡大表示', 'card.noPreview': 'プレビューなし',
       'opened': '{a}のバージョンを開きました。自由に変更して、自分のものとして保存しましょう。',
@@ -1134,7 +1141,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'save.needName': '表示名（名前またはニックネーム）を入力してください。',
       'save.badX': 'Xのユーザー名が正しくありません：英数字とアンダースコアのみ、15文字まで。',
       'save.wait3d': '3Dビューアーの読み込みが終わるまでお待ちください。', 'save.saving': '保存中…',
-      'save.ok': 'あなたのMinimoogがギャラリーに並びました。', 'save.okTitle': 'あなたのMinimoogがギャラリーに並びました',
+      'save.ok': 'あなたのMinimoogがギャラリーに並びました。', 'save.okTitle': 'ギャラリーであなたのバージョンを公開しました！', 'share.text': 'Minimoogの自分だけのバージョンを作りました。あなたも作ってみて：', 'share.on': '{n}でシェア', 'share.copied': 'テキストをコピーしました。Instagramに貼り付けてください。',
       'save.readonly': 'このページへのアクセスは閲覧のみのため、保存できません。',
       'save.full': 'ギャラリーがいっぱいです。ページの管理者に空きを作ってもらってください。',
       'save.tooMany': '続けていくつも保存しました。しばらくしてからもう一度お試しください。',
@@ -1175,8 +1182,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       nameplate: ['Namensschild', '']
     },
     s: {
-      'intro.hint': 'Tippen zum Starten', 'intro.sub': [['Eine','Ikone'],['Unendlich','viele','Interpretationen']],
-      'intro.note': 'Unabhängiges Fanprojekt · nicht mit Moog Music verbunden',
+      'intro.hint': 'Tippen zum Starten', 'intro.sub': [['Eine','Ikone'],['Unendlich','viele','Versionen']],
       'nav': 'Bereiche', 'tab.taller': 'Deine Version', 'tab.gallery': 'Galerie', 'lang': 'Sprache',
       'music.label': 'Hintergrundmusik', 'music.mute': 'Musik stummschalten', 'music.unmute': 'Musik abspielen',
       'music.lbl': 'So klingt er', 'music.next': 'Nächster Titel',
@@ -1193,23 +1199,22 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'bar': 'Anpassen', 'bar.color': 'Farbe des gewählten Teils', 'bar.material': 'Material für das ganze Instrument',
       'bar.texture': 'Textur für das ganze Instrument', 'more': 'Weitere Optionen', 'save': 'Speichern',
       'ztab.all': 'Alles', 'ztab.case': 'Gehäuse', 'zgroup.case': 'Gehäuse, Teil für Teil', 'zgroup.ctrl': 'Regler', 'zgroup.keys': 'Tastatur',
-      'gallery.sub': 'Das sind die Minimoog-Versionen, die die Community gestaltet hat.',
+      'gallery.sub': 'Das sind die Minimoog-Versionen, die die Community gestaltet hat',
       'gallery.empty': '<strong>Noch keine gespeicherten Versionen.</strong>Gestalte das Gehäuse und tippe auf „In der Galerie speichern“, um die erste Version zu zeigen.',
-      'legal': 'Dies ist ein unabhängiges Projekt, eine Hommage an dieses wunderschöne Instrument.<br>Minimoog und Model D sind Marken der Moog Music Inc.',
+      'legal': 'Dies ist ein unabhängiges Projekt, eine Hommage an dieses wunderschöne Instrument.<br>Minimoog und Model D sind Marken der Moog Music Inc.<span class="made">Mit Liebe ❤️ gemacht in Buenos Aires, Argentinien</span>',
       'contact': 'Ideen, Feedback oder einfach Lust zu plaudern?',
       'save.title': 'Teile deinen Minimoog', 'save.lede': 'Speichere dein Minimoog-Design und teile es mit anderen Fans dieses wunderbaren Instruments.',
       'save.about': 'Über dich', 'save.name': 'Name oder Spitzname', 'save.namePh': 'Wie du erscheinen möchtest',
-      'save.origin': 'Woher kommst du?', 'opt': '· optional', 'save.originPh': 'Berlin', 'save.country': 'Land', 'save.city': 'Stadt', 'card.example': 'Beispiel', 'save.x': 'Dein X-Konto',
-      'save.xPh': 'benutzername', 'save.public': 'Alles, was du hier einträgst, ist in der Galerie öffentlich sichtbar.', 'save.btn': 'In der Galerie speichern',
+      'opt': '· optional', 'save.originPh': 'Berlin', 'save.country': 'Land', 'save.city': 'Stadt', 'save.x': 'X-Konto',
+      'save.xPh': 'benutzername', 'save.btn': 'In der Galerie speichern',
       'done.title': 'Fertig!', 'done.text': 'Alle können sie öffnen und als Basis für ihre eigene nutzen.',
-      'done.keep': 'Weiter bearbeiten', 'done.see': 'In der Galerie ansehen',
-      'v.prev': 'Vorherige Version', 'v.next': 'Nächste Version', 'close': 'Schließen', 'v.from': 'Aus', 'v.x': 'Auf X', 'v.saved': 'Gespeichert',
-      'v.open': 'In der Werkstatt öffnen', 'v.del': 'Löschen', 'v.delConfirm': 'Löschen? Zum Bestätigen erneut tippen', 'v.pos': '{i} von {n}',
+      'v.prev': 'Vorherige Version', 'v.next': 'Nächste Version', 'close': 'Schließen', 'v.from': 'Aus', 'v.x': 'Auf X',
+      'v.open': 'Im Editor öffnen', 'v.pos': '{i} von {n}',
       'shot.loading': 'Die 3D-Ansicht lädt noch…', 'shot.fail': 'Die Vorschau konnte nicht erstellt werden.',
       'err.unexpected': 'Unerwarteter Fehler in der 3D-Ansicht.', 'err.viewer': 'Die 3D-Ansicht konnte nicht geladen werden. Prüfe deine Verbindung und lade die Seite neu.',
       'err.model': 'Das 3D-Modell konnte nicht geladen werden. Lade die Seite neu.', 'err.start': 'Die 3D-Ansicht konnte nicht starten.',
       'err.slow': 'Die 3D-Ansicht braucht zu lange zum Laden.',
-      'by': 'Model D von {a}', 'caption': 'Model D Werkstatt',
+      'by': 'Model D von {a}', 'caption': 'Iconic Synth',
       'count': {one: '{n} Version', other: '{n} Versionen'},
       'card.view': 'Version von {a} groß ansehen', 'card.noPreview': 'Keine Vorschau',
       'opened': 'Du hast die Version von {a} geöffnet. Ändere, was du willst, und speichere sie als deine eigene.',
@@ -1217,7 +1222,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'save.needName': 'Sag uns, wie du erscheinen möchtest: dein Name oder Spitzname.',
       'save.badX': 'Dieser X-Benutzername ist ungültig: nur Buchstaben, Zahlen und Unterstriche, höchstens 15 Zeichen.',
       'save.wait3d': 'Warte, bis die 3D-Ansicht fertig geladen ist.', 'save.saving': 'Wird gespeichert…',
-      'save.ok': 'Dein Minimoog ist jetzt in der Galerie.', 'save.okTitle': 'Dein Minimoog ist jetzt in der Galerie',
+      'save.ok': 'Dein Minimoog ist jetzt in der Galerie.', 'save.okTitle': 'Du hast deine Version in der Galerie geteilt!', 'share.text': 'Ich habe meine eigene Version des Minimoog gestaltet. Gestalte deine:', 'share.on': 'Auf {n} teilen', 'share.copied': 'Text kopiert: füge ihn bei Instagram ein.',
       'save.readonly': 'Du hast nur Lesezugriff auf diese Seite und kannst deshalb nicht speichern.',
       'save.full': 'Die Galerie ist voll. Bitte die Person, die die Seite verwaltet, Platz zu schaffen.',
       'save.tooMany': 'Du hast mehrere Versionen hintereinander gespeichert. Versuch es in einer Weile noch einmal.',
@@ -1258,8 +1263,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       nameplate: ['Plaque du nom', '']
     },
     s: {
-      'intro.hint': 'Touche pour entrer', 'intro.sub': [['Une','icône'],['Des','interprétations','infinies']],
-      'intro.note': 'Projet indépendant de fans · non affilié à Moog Music',
+      'intro.hint': 'Touche pour entrer', 'intro.sub': [['Une','icône'],['Des','versions','infinies']],
       'nav': 'Sections', 'tab.taller': 'Crée ta version', 'tab.gallery': 'Galerie', 'lang': 'Langue',
       'music.label': 'Musique de fond', 'music.mute': 'Couper la musique', 'music.unmute': 'Lancer la musique',
       'music.lbl': 'Écoute-le', 'music.next': 'Morceau suivant',
@@ -1276,23 +1280,22 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'bar': 'Personnaliser', 'bar.color': 'Couleur de la pièce choisie', 'bar.material': 'Matière de tout l’instrument',
       'bar.texture': 'Texture de tout l’instrument', 'more': 'Plus d’options', 'save': 'Enregistrer',
       'ztab.all': 'Tout', 'ztab.case': 'Caisse', 'zgroup.case': 'Caisse, pièce par pièce', 'zgroup.ctrl': 'Commandes', 'zgroup.keys': 'Clavier',
-      'gallery.sub': 'Voici les versions du Minimoog créées par la communauté.',
+      'gallery.sub': 'Voici les versions du Minimoog créées par la communauté',
       'gallery.empty': '<strong>Aucune version enregistrée pour l’instant.</strong>Habille la caisse et touche « Enregistrer dans la galerie » pour ouvrir le bal.',
-      'legal': 'Ceci est un projet indépendant, un hommage à ce magnifique instrument.<br>Minimoog et Model D sont des marques de Moog Music Inc.',
+      'legal': 'Ceci est un projet indépendant, un hommage à ce magnifique instrument.<br>Minimoog et Model D sont des marques de Moog Music Inc.<span class="made">Fait avec amour ❤️ depuis Buenos Aires, Argentine</span>',
       'contact': 'Des idées, des remarques ou envie d’échanger ?',
       'save.title': 'Partage ton Minimoog', 'save.lede': 'Enregistre ton design de Minimoog et partage-le avec d’autres passionnés de ce merveilleux instrument.',
       'save.about': 'À propos de toi', 'save.name': 'Nom ou pseudo', 'save.namePh': 'Comment tu veux apparaître',
-      'save.origin': 'D’où viens-tu ?', 'opt': '· facultatif', 'save.originPh': 'Paris', 'save.country': 'Pays', 'save.city': 'Ville', 'card.example': 'Exemple', 'save.x': 'Ton compte X',
-      'save.xPh': 'utilisateur', 'save.public': 'Tout ce que tu écris ici est visible publiquement dans la galerie.', 'save.btn': 'Enregistrer dans la galerie',
+      'opt': '· facultatif', 'save.originPh': 'Paris', 'save.country': 'Pays', 'save.city': 'Ville', 'save.x': 'Compte X',
+      'save.xPh': 'utilisateur', 'save.btn': 'Enregistrer dans la galerie',
       'done.title': 'C’est fait !', 'done.text': 'Tout le monde peut l’ouvrir et s’en servir de base pour la sienne.',
-      'done.keep': 'Continuer', 'done.see': 'Voir dans la galerie',
-      'v.prev': 'Version précédente', 'v.next': 'Version suivante', 'close': 'Fermer', 'v.from': 'Depuis', 'v.x': 'Sur X', 'v.saved': 'Enregistrée',
-      'v.open': 'Ouvrir dans l’atelier', 'v.del': 'Supprimer', 'v.delConfirm': 'Supprimer ? Touche à nouveau pour confirmer', 'v.pos': '{i} sur {n}',
+      'v.prev': 'Version précédente', 'v.next': 'Version suivante', 'close': 'Fermer', 'v.from': 'Depuis', 'v.x': 'Sur X',
+      'v.open': 'Ouvrir dans l’éditeur', 'v.pos': '{i} sur {n}',
       'shot.loading': 'La vue 3D est encore en chargement…', 'shot.fail': 'Impossible de générer l’aperçu.',
       'err.unexpected': 'Erreur inattendue dans la vue 3D.', 'err.viewer': 'Impossible de charger la vue 3D. Vérifie ta connexion et recharge la page.',
       'err.model': 'Impossible de charger le modèle 3D. Recharge la page.', 'err.start': 'La vue 3D n’a pas pu démarrer.',
       'err.slow': 'La vue 3D met trop de temps à charger.',
-      'by': 'Model D de {a}', 'caption': 'Atelier Model D',
+      'by': 'Model D de {a}', 'caption': 'Iconic Synth',
       'count': {one: '{n} version', other: '{n} versions'},
       'card.view': 'Voir en grand la version de {a}', 'card.noPreview': 'Pas d’aperçu',
       'opened': 'Tu as ouvert la version de {a}. Change ce que tu veux et enregistre-la comme la tienne.',
@@ -1300,7 +1303,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'save.needName': 'Dis-nous comment tu veux apparaître : ton nom ou ton pseudo.',
       'save.badX': 'Ce nom d’utilisateur X n’est pas valide : lettres, chiffres et tiret bas uniquement, 15 caractères maximum.',
       'save.wait3d': 'Attends que la vue 3D ait fini de charger.', 'save.saving': 'Enregistrement…',
-      'save.ok': 'Ton Minimoog est dans la galerie.', 'save.okTitle': 'Ton Minimoog est dans la galerie',
+      'save.ok': 'Ton Minimoog est dans la galerie.', 'save.okTitle': 'Tu as partagé ta version dans la galerie !', 'share.text': 'J’ai créé ma propre version du Minimoog. Crée la tienne :', 'share.on': 'Partager sur {n}', 'share.copied': 'Texte copié : colle-le sur Instagram.',
       'save.readonly': 'Ton accès à cette page est en lecture seule, tu ne peux donc pas enregistrer.',
       'save.full': 'La galerie est pleine. Demande à la personne qui gère la page de libérer de la place.',
       'save.tooMany': 'Tu as enregistré plusieurs versions d’affilée. Réessaie dans un moment.',
@@ -1341,8 +1344,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       nameplate: ['Targhetta del nome', '']
     },
     s: {
-      'intro.hint': 'Tocca per entrare', 'intro.sub': [["Un'icona"],['Infinite','interpretazioni']],
-      'intro.note': 'Progetto indipendente di fan · non affiliato a Moog Music',
+      'intro.hint': 'Tocca per entrare', 'intro.sub': [["Un'icona"],['Infinite','versioni']],
       'nav': 'Sezioni', 'tab.taller': 'La tua versione', 'tab.gallery': 'Galleria', 'lang': 'Lingua',
       'music.label': 'Musica di sottofondo', 'music.mute': 'Disattiva la musica', 'music.unmute': 'Attiva la musica',
       'music.lbl': 'Ascoltalo', 'music.next': 'Brano successivo',
@@ -1359,23 +1361,22 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'bar': 'Personalizza', 'bar.color': 'Colore del pezzo scelto', 'bar.material': 'Materiale di tutto lo strumento',
       'bar.texture': 'Texture di tutto lo strumento', 'more': 'Altre opzioni', 'save': 'Salva',
       'ztab.all': 'Tutto', 'ztab.case': 'Cassa', 'zgroup.case': 'Cassa, pezzo per pezzo', 'zgroup.ctrl': 'Comandi', 'zgroup.keys': 'Tastiera',
-      'gallery.sub': 'Ecco le versioni del Minimoog create dalla community.',
+      'gallery.sub': 'Ecco le versioni del Minimoog create dalla community',
       'gallery.empty': '<strong>Ancora nessuna versione salvata.</strong>Vesti la cassa e tocca “Salva nella galleria” per inaugurarla.',
-      'legal': 'Questo è un progetto indipendente, un omaggio a questo splendido strumento.<br>Minimoog e Model D sono marchi di Moog Music Inc.',
+      'legal': 'Questo è un progetto indipendente, un omaggio a questo splendido strumento.<br>Minimoog e Model D sono marchi di Moog Music Inc.<span class="made">Fatto con amore ❤️ da Buenos Aires, Argentina</span>',
       'contact': 'Idee, commenti o voglia di fare due chiacchiere?',
       'save.title': 'Condividi il tuo Minimoog', 'save.lede': 'Salva il design del tuo Minimoog e condividilo con altri appassionati di questo meraviglioso strumento.',
       'save.about': 'Su di te', 'save.name': 'Nome o soprannome', 'save.namePh': 'Come vuoi apparire',
-      'save.origin': 'Di dove sei?', 'opt': '· facoltativo', 'save.originPh': 'Milano', 'save.country': 'Paese', 'save.city': 'Città', 'card.example': 'Esempio', 'save.x': 'Il tuo account X',
-      'save.xPh': 'utente', 'save.public': 'Tutto ciò che scrivi qui è visibile pubblicamente nella galleria.', 'save.btn': 'Salva nella galleria',
+      'opt': '· facoltativo', 'save.originPh': 'Milano', 'save.country': 'Paese', 'save.city': 'Città', 'save.x': 'Account X',
+      'save.xPh': 'utente', 'save.btn': 'Salva nella galleria',
       'done.title': 'Fatto!', 'done.text': 'Chiunque può aprirla e usarla come base per la propria.',
-      'done.keep': 'Continua a modificare', 'done.see': 'Vedi nella galleria',
-      'v.prev': 'Versione precedente', 'v.next': 'Versione successiva', 'close': 'Chiudi', 'v.from': 'Da', 'v.x': 'Su X', 'v.saved': 'Salvata',
-      'v.open': 'Apri nel laboratorio', 'v.del': 'Elimina', 'v.delConfirm': 'Eliminare? Tocca di nuovo per confermare', 'v.pos': '{i} di {n}',
+      'v.prev': 'Versione precedente', 'v.next': 'Versione successiva', 'close': 'Chiudi', 'v.from': 'Da', 'v.x': 'Su X',
+      'v.open': 'Apri nell’editor', 'v.pos': '{i} di {n}',
       'shot.loading': 'La vista 3D si sta ancora caricando…', 'shot.fail': 'Impossibile generare l’anteprima.',
       'err.unexpected': 'Errore imprevisto nella vista 3D.', 'err.viewer': 'Impossibile caricare la vista 3D. Controlla la connessione e ricarica la pagina.',
       'err.model': 'Impossibile caricare il modello 3D. Ricarica la pagina.', 'err.start': 'La vista 3D non è riuscita ad avviarsi.',
       'err.slow': 'La vista 3D ci sta mettendo troppo a caricarsi.',
-      'by': 'Model D di {a}', 'caption': 'Laboratorio Model D',
+      'by': 'Model D di {a}', 'caption': 'Iconic Synth',
       'count': {one: '{n} versione', other: '{n} versioni'},
       'card.view': 'Vedi in grande la versione di {a}', 'card.noPreview': 'Nessuna anteprima',
       'opened': 'Hai aperto la versione di {a}. Cambia quello che vuoi e salvala come tua.',
@@ -1383,7 +1384,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'save.needName': 'Dicci come vuoi apparire: il tuo nome o soprannome.',
       'save.badX': 'Questo nome utente X non è valido: solo lettere, numeri e trattino basso, fino a 15 caratteri.',
       'save.wait3d': 'Aspetta che la vista 3D finisca di caricarsi.', 'save.saving': 'Salvataggio…',
-      'save.ok': 'Il tuo Minimoog è nella galleria.', 'save.okTitle': 'Il tuo Minimoog è nella galleria',
+      'save.ok': 'Il tuo Minimoog è nella galleria.', 'save.okTitle': 'Hai condiviso la tua versione nella galleria!', 'share.text': 'Ho creato la mia versione del Minimoog. Crea la tua:', 'share.on': 'Condividi su {n}', 'share.copied': 'Testo copiato: incollalo su Instagram.',
       'save.readonly': 'Hai accesso in sola lettura a questa pagina, quindi non puoi salvare.',
       'save.full': 'La galleria è piena. Chiedi a chi gestisce la pagina di liberare spazio.',
       'save.tooMany': 'Hai salvato diverse versioni di fila. Riprova tra un po’.',
@@ -1424,8 +1425,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       nameplate: ['铭牌', '']
     },
     s: {
-      'intro.hint': '点击进入', 'intro.sub': [['一件','经典'],['无限','诠释']],
-      'intro.note': '独立粉丝项目 · 与 Moog Music 无关',
+      'intro.hint': '点击进入', 'intro.sub': [['一件','经典'],['无限','版本']],
       'nav': '分区', 'tab.taller': '定制你的版本', 'tab.gallery': '画廊', 'lang': '语言',
       'music.label': '背景音乐', 'music.mute': '静音', 'music.unmute': '播放音乐',
       'music.lbl': '听听它的声音', 'music.next': '下一首',
@@ -1442,23 +1442,22 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'bar': '定制', 'bar.color': '所选部件的颜色', 'bar.material': '整台乐器的材质',
       'bar.texture': '整台乐器的纹理', 'more': '更多选项', 'save': '保存',
       'ztab.all': '全部', 'ztab.case': '外壳', 'zgroup.case': '外壳（逐个部件）', 'zgroup.ctrl': '控件', 'zgroup.keys': '键盘',
-      'gallery.sub': '这些是社区创作的 Minimoog 版本。',
+      'gallery.sub': '这些是社区创作的 Minimoog 版本',
       'gallery.empty': '<strong>还没有保存的版本。</strong>设计好外壳，点击「保存到画廊」，成为第一个。',
-      'legal': '这是一个独立项目，致敬这件美丽的乐器。<br>Minimoog 和 Model D 是 Moog Music Inc. 的商标。',
+      'legal': '这是一个独立项目，致敬这件美丽的乐器。<br>Minimoog 和 Model D 是 Moog Music Inc. 的商标。<span class="made">用心制作于阿根廷布宜诺斯艾利斯 ❤️</span>',
       'contact': '有想法、建议，或者只是想聊聊？',
       'save.title': '分享你的 Minimoog', 'save.lede': '保存你的 Minimoog 设计，与其他热爱这台美妙乐器的人分享。',
       'save.about': '关于你', 'save.name': '名字或昵称', 'save.namePh': '你想显示的名字',
-      'save.origin': '你来自哪里？', 'opt': '· 可选', 'save.originPh': '上海', 'save.country': '国家/地区', 'save.city': '城市', 'card.example': '示例', 'save.x': '你的 X 账号',
-      'save.xPh': '用户名', 'save.public': '你在这里填写的所有内容都会在画廊中公开显示。', 'save.btn': '保存到画廊',
+      'opt': '· 可选', 'save.originPh': '上海', 'save.country': '国家/地区', 'save.city': '城市', 'save.x': 'X 账号',
+      'save.xPh': '用户名', 'save.btn': '保存到画廊',
       'done.title': '完成！', 'done.text': '任何人都可以打开它，并以它为基础制作自己的版本。',
-      'done.keep': '继续编辑', 'done.see': '在画廊中查看',
-      'v.prev': '上一个版本', 'v.next': '下一个版本', 'close': '关闭', 'v.from': '来自', 'v.x': 'X', 'v.saved': '保存于',
-      'v.open': '在工坊中打开', 'v.del': '删除', 'v.delConfirm': '确定删除？再点一次确认', 'v.pos': '{i} / {n}',
+      'v.prev': '上一个版本', 'v.next': '下一个版本', 'close': '关闭', 'v.from': '来自', 'v.x': 'X',
+      'v.open': '在编辑器中打开', 'v.pos': '{i} / {n}',
       'shot.loading': '3D 视图仍在加载…', 'shot.fail': '无法生成预览。',
       'err.unexpected': '3D 视图发生意外错误。', 'err.viewer': '无法加载 3D 视图。请检查网络连接并刷新页面。',
       'err.model': '无法加载 3D 模型。请刷新页面。', 'err.start': '3D 视图启动失败。',
       'err.slow': '3D 视图加载时间过长。',
-      'by': '{a} 的 Model D', 'caption': 'Model D 工坊',
+      'by': '{a} 的 Model D', 'caption': 'Iconic Synth',
       'count': {other: '{n} 个版本'},
       'card.view': '查看 {a} 的版本大图', 'card.noPreview': '无预览',
       'opened': '你打开了 {a} 的版本。随意修改，然后保存为你自己的版本。',
@@ -1466,7 +1465,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'save.needName': '请告诉我们你想如何显示：名字或昵称。',
       'save.badX': 'X 用户名无效：只能包含字母、数字和下划线，最多 15 个字符。',
       'save.wait3d': '请等待 3D 视图加载完成。', 'save.saving': '正在保存…',
-      'save.ok': '你的 Minimoog 已加入画廊。', 'save.okTitle': '你的 Minimoog 已加入画廊',
+      'save.ok': '你的 Minimoog 已加入画廊。', 'save.okTitle': '你已在画廊分享了你的版本！', 'share.text': '我做了自己的 Minimoog 版本。来做你的：', 'share.on': '分享到 {n}', 'share.copied': '文字已复制，粘贴到 Instagram 即可。',
       'save.readonly': '你对此页面只有只读权限，无法保存。',
       'save.full': '画廊已满。请联系页面管理员释放空间。',
       'save.tooMany': '你已连续保存了多个版本。请稍后再试。',
@@ -2153,7 +2152,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
     <div class="col-head">
       <div>
         <h2 data-i18n="tab.gallery">Galería</h2>
-        <p data-i18n="gallery.sub">Estas son las versiones del Minimoog que creó la comunidad.</p>
+        <p data-i18n="gallery.sub">Estas son las versiones del Minimoog que creó la comunidad</p>
       </div>
     </div>
     <div id="gallery" class="gallery"></div>
@@ -2161,42 +2160,50 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
     <div class="contact" hidden>
       <p data-i18n="contact">¿Ideas, comentarios o ganas de charlar?</p>
     </div>
-    <p class="legal" data-i18n-html="legal">Este es un proyecto independiente, un homenaje a este hermoso instrumento.<br>Minimoog y Model D son marcas de Moog Music Inc.</p>
+    <p class="legal" data-i18n-html="legal">Este es un proyecto independiente, un homenaje a este hermoso instrumento.<br>Minimoog y Model D son marcas de Moog Music Inc.<span class="made">Hecho con cariño ❤️ desde Buenos Aires, Argentina</span></p>
   </section>
 </main>
 
 <div class="save-pop" id="savePop" popover>
+  <button type="button" class="pop-close" popovertarget="savePop" popovertargetaction="hide" aria-label="Cerrar" data-i18n-attr="aria-label:close">×</button>
   <div id="saveForm">
     <h3 data-i18n="save.title">Compartí tu Minimoog</h3>
     <p class="lede" data-i18n="save.lede">Guardá tu diseño del Minimoog y compartilo con otros amantes de este maravilloso instrumento.</p>
     <div class="shot" id="shotPreview">Preparando la imagen…</div>
+    <div class="shot-cap" id="shotCap" aria-hidden="true"></div>
     <p class="form-sec" data-i18n="save.about">Sobre vos</p>
-    <div class="field">
-      <label for="buildAuthor" data-i18n="save.name">Nombre o apodo</label>
-      <input id="buildAuthor" maxlength="40" placeholder="Cómo querés aparecer" data-i18n-attr="placeholder:save.namePh" autocomplete="nickname">
-    </div>
-    <div class="field">
-      <label for="buildCountry"><span data-i18n="save.origin">¿De dónde sos?</span> <span class="opt" data-i18n="opt">· opcional</span></label>
-      <div class="place-row">
-        <div class="select"><select id="buildCountry"></select></div>
-        <input id="buildOrigin" maxlength="40" placeholder="Buenos Aires" aria-label="Ciudad" data-i18n-attr="placeholder:save.originPh,aria-label:save.city" autocomplete="off">
+    <div class="pair">
+      <div class="field">
+        <label for="buildAuthor" data-i18n="save.name">Nombre o apodo</label>
+        <input id="buildAuthor" maxlength="40" placeholder="Cómo querés aparecer" data-i18n-attr="placeholder:save.namePh" autocomplete="nickname">
+      </div>
+      <div class="field" id="xField">
+        <label for="buildX"><span data-i18n="save.x">Cuenta de X</span> <span class="opt" data-i18n="opt">· opcional</span></label>
+        <div class="handle"><span aria-hidden="true">@</span><input id="buildX" maxlength="40" placeholder="usuario" data-i18n-attr="placeholder:save.xPh" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text"></div>
       </div>
     </div>
-    <div class="field" id="xField">
-      <label for="buildX"><span data-i18n="save.x">Tu cuenta de X</span> <span class="opt" data-i18n="opt">· opcional</span></label>
-      <div class="handle"><span aria-hidden="true">@</span><input id="buildX" maxlength="40" placeholder="usuario" data-i18n-attr="placeholder:save.xPh" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text"></div>
+    <div class="pair">
+      <div class="field">
+        <label for="buildCountry" data-i18n="save.country">País</label>
+        <div class="select"><select id="buildCountry"></select></div>
+      </div>
+      <div class="field">
+        <label for="buildOrigin" data-i18n="save.city">Ciudad</label>
+        <input id="buildOrigin" maxlength="40" placeholder="Buenos Aires" data-i18n-attr="placeholder:save.originPh" autocomplete="off">
+      </div>
     </div>
-    <p class="field-note" data-i18n="save.public">Todo lo que pongas acá se ve públicamente en la galería.</p>
     <button class="btn primary" id="saveBtn" type="button" disabled data-i18n="save.btn">Guardar en la galería</button>
     <p class="status" id="popStatus" role="status" style="margin-top:12px"></p>
   </div>
   <div class="save-done" id="saveDone" hidden>
     <div class="shot" id="doneShot"></div>
-    <h3 id="doneTitle" data-i18n="done.title">¡Listo!</h3>
+    <h3 id="doneTitle" data-i18n="save.okTitle">¡Ya compartiste tu versión en la galería!</h3>
     <p data-i18n="done.text">Cualquiera la puede abrir y usar de base para la suya.</p>
-    <div class="btn-row">
-      <button class="btn" type="button" id="keepEditing" data-i18n="done.keep">Seguir editando</button>
-      <button class="btn primary" type="button" id="seeInGallery" data-i18n="done.see">Ver en la galería</button>
+    <div class="share" id="share">
+      <a data-net="x" href="#" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.75 3h3.07l-6.7 7.66L22 21h-6.17l-4.83-6.32L5.47 21H2.4l7.17-8.2L2 3h6.33l4.37 5.78L17.75 3zm-1.08 16.2h1.7L7.4 4.73H5.58L16.67 19.2z"/></svg><span>X</span></a>
+      <a data-net="ig" href="#" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none"/></svg><span>Instagram</span></a>
+      <a data-net="wa" href="#" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M20.3 11.7a8.4 8.4 0 0 1-12.4 7.4L3.4 20.4l1.3-4.3a8.4 8.4 0 1 1 15.6-4.4z"/><path fill="currentColor" d="M9.2 7.7c.2-.4.4-.4.7-.4h.5c.2 0 .4 0 .6.4l.7 1.7c.1.2 0 .4-.1.6l-.5.6c-.1.1-.2.3-.1.5.3.6.8 1.2 1.4 1.7.6.5 1.2.8 1.7 1 .2.1.4 0 .5-.1l.6-.7c.2-.2.3-.2.6-.1l1.6.8c.2.1.4.2.4.3.1.3 0 1-.4 1.4-.4.5-1.3.9-2 .9-.8 0-2.1-.3-3.7-1.6-1.7-1.4-2.6-3-2.9-3.8-.4-.9-.1-2 .5-2.8z"/></svg><span>WhatsApp</span></a>
+      <a data-net="tg" href="#" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.2 4.1 2.9 11.2c-1 .4-1 1.3-.1 1.6l4.6 1.4 1.8 5.4c.2.7.9.8 1.4.4l2.6-2.1 4.9 3.6c.7.4 1.4.2 1.6-.6l3.1-14.5c.2-.9-.6-1.5-1.6-1.2zM10 14.6l-.3 3.3-1.4-4.2 9.6-6.1-7.9 7z"/></svg><span>Telegram</span></a>
     </div>
   </div>
 </div>
@@ -2214,11 +2221,9 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
     <dl class="v-who">
       <div id="vOriginRow"><dt data-i18n="v.from">Desde</dt><dd id="vOrigin"></dd></div>
       <div id="vXRow"><dt data-i18n="v.x">En X</dt><dd><a class="xlink" id="vX" target="_blank" rel="noopener noreferrer nofollow ugc"></a></dd></div>
-      <div id="vDateRow"><dt data-i18n="v.saved">Guardada</dt><dd id="vDate"></dd></div>
     </dl>
     <div class="v-actions">
-      <button type="button" class="btn primary" data-vact="open" data-i18n="v.open">Abrir en el taller</button>
-      <button type="button" class="btn danger" data-vact="del" hidden data-i18n="v.del">Borrar</button>
+      <button type="button" class="btn primary" data-vact="open" data-i18n="v.open">Abrir en editor</button>
     </div>
   </div>
 </dialog>
@@ -2274,8 +2279,8 @@ const PAT_SUP = {pollock:'todo', grafiti:'todo', puntillismo:'todo', stickers:'c
   bacterio:'carcasa', reticula:'carcasa', opart:'carcasa', suminagashi:'carcasa', delft:'carcasa',
   partitura:'carcasa', dazzle:'carcasa', cinta:'carcasa', serigrafia:'carcasa', confeti:'carcasa', leopardo:'carcasa'};
 function patSup(k){ return PAT_SUP[k] || (FREE_PATTERNS.has(k) ? 'todo' : 'carcasa'); }
-// black, white, gold and the palette's brightest: red, Moog orange, lemon, acid green, turquoise, Klein blue, fuchsia
-const INKS = ['#151515','#f4f4f5','#d9a74a','#c2221f','#ee7a33','#f5dc1e','#9ccf1f','#14b5ad','#1a3cc4','#e3197c'];
+// the palette's black, white and mustard, and its brightest: red, Moog orange, lemon, acid green, turquoise, Klein blue, fuchsia
+const INKS = ['#151515','#fbfbf8','#e0a526','#c2221f','#ee7a33','#f5dc1e','#9ccf1f','#14b5ad','#1a3cc4','#e3197c'];
 // what "Madera" means part by part: the 1970 build (wood case, brushed aluminium shell, satin black painted face)
 const CLASSIC_TEX = {cheeks:'madera', rail:'madera', body:'madera', nameboard:'madera', trim:'madera', panelCase:'cepillado'};
 const CLASSIC_FIN = {panel:'mate'};
@@ -5986,16 +5991,25 @@ function jpeg(cv, maxChars, qs = [.86, .78, .7, .6, .5]){
 }
 function scaled(cv, w, h){ const o = document.createElement('canvas'); o.width = w; o.height = h; const x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cv, 0, 0, w, h); return o; }
 function showSaveForm(){ $('#saveForm').hidden = false; $('#saveDone').hidden = true; }
+// the caption under the picture, as the gallery card will draw it (name and X account, then the flag and the city or,
+// without one, the country), redrawn while the fields are filled in
+function renderShotCap(){
+  const a = tidy(els.author.value).trim(), x = normX(els.xh.value), cc = COUNTRY_SET.has(els.country.value) ? els.country.value : '';
+  const place = tidy(els.origin.value).trim() || countryName(cc);
+  $('#shotCap').innerHTML = `<p class="card-title"><span class="nm"><bdi>${esc(a || t('anon'))}</bdi></span>${x ? `<span class="xlink">@${esc(x)}</span>` : ''}</p>` +
+    (place ? `<p class="card-meta">${cc ? flagHTML(cc) : ''}<span><bdi>${esc(place)}</bdi></span></p>` : '');
+}
+['input', 'change'].forEach(ev => [els.author, els.xh, els.country, els.origin].forEach(el => el.addEventListener(ev, renderShotCap)));
+
 savePop.addEventListener('toggle', e => {
-  if (e.newState !== 'open') return;
-  openPop(null); showSaveForm(); renderShotPreview();
+  if (e.newState !== 'open'){ clearFresh(); return; }
+  openPop(null); showSaveForm(); renderShotPreview(); renderShotCap();
   const ps = $('#popStatus'); ps.textContent = ''; ps.className = 'status';
   savePop.scrollTop = 0;
   // on a phone the keyboard would cover the picture, so only point at the first empty field there
   const empty = !els.author.value.trim() ? els.author : null;
   if (empty && !matchMedia('(pointer: coarse)').matches) empty.focus({preventScroll: true});
 });
-$('#keepEditing').addEventListener('click', () => { savePop.hidePopover(); clearFresh(); });
 
 /* switch sounds: the snap of a rocker, and for POWER a soft electrical thump with a brief transformer hum. A small
    Web Audio context of its own, opened on the first touch or key (browsers keep audio locked until then, and the tap
@@ -8115,8 +8129,10 @@ diffuseColor.rgb *= mix(1.0, 0.4, 1.0 - smoothstep(-0.02, 0.07, vSp.y));`)
     const t1 = new THREE.Vector3(...VIEWS.frente.t), rel = new THREE.Vector3(...VIEWS.frente.p).sub(t1);
     const R1 = rel.length(), az1 = Math.atan2(rel.x, rel.z), el1 = Math.asin(rel.y / R1);
     if (reduced){ camera.position.copy(t1).add(rel); controls.target.copy(t1); dirty = true; return; }
-    const az0 = Math.max(controls.minAzimuthAngle, az1 - Math.PI*1.35), el0 = Math.min(1.08, Math.PI/2 - controls.minPolarAngle - .02);
-    intro = {st: Math.max(performance.now() + 200, INTRO.at), dur: 4600, t1, R0: Math.min(controls.maxDistance - 4, R1*1.6), R1, az0, az1, el0, el1};
+    // the studio (free orbit) swings a bit under half a turn in 3.6 s; the rooms keep their short swing at 4.6 s
+    const free = controls.minAzimuthAngle === -Infinity;
+    const az0 = Math.max(controls.minAzimuthAngle, az1 - Math.PI*.8), el0 = Math.min(1.08, Math.PI/2 - controls.minPolarAngle - .02);
+    intro = {st: Math.max(performance.now() + 200, INTRO.at), dur: free ? 3600 : 4600, t1, R0: Math.min(controls.maxDistance - 4, R1*1.6), R1, az0, az1, el0, el1};
     stepIntro(intro.st);
   }
   function stepIntro(now){
@@ -8929,7 +8945,7 @@ for (const foot of tips){
       const topW = k === 'aparador' ? TABLE.width : k === 'mesa' ? DESK.w : 0;
       confettiGround((x, z) => Math.abs(x) < topW/2 && z > TABLE.back && z < TABLE.front ? 0 : TABLE.floorY);
       // con el soporte, la cámara se abre y baja para que se vean los patines y el piso
-      Object.assign(VIEWS.tres, onFloor ? {p:[104, 44, 190], t:[0, -5, 0]} : PROP_VIEWS.tres); controls.maxDistance = onFloor ? 310 : 210;
+      Object.assign(VIEWS.tres, onFloor ? {p:[104, 55, 190], t:[0, 6, 0]} : PROP_VIEWS.tres); controls.maxDistance = onFloor ? 310 : 210;
       if (!night) RM.plaster.color.set(WALLS[state.wall]); props.visible = state.props; dirty = true;
     }
     const placeRoom = (wz, fm, wm, fy = 0, withTable = false) => {
@@ -9068,9 +9084,37 @@ for (const foot of tips){
       `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.32'/%3E%3C/svg%3E");` +
       'mix-blend-mode:multiply';
     renderer.domElement.after(film);
-    const veil = document.createElement('div');   // fundido corto entre escenas
-    veil.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;background:var(--stage);transition:opacity .22s';
+    // fundido cruzado entre escenas: la última imagen de la escena que se va queda encima y se disuelve sobre la nueva
+    // (debajo del grano, que sigue igual). Si se cambia otra vez a mitad del fundido, la foto lleva lo que se veía
+    const veil = document.createElement('canvas');
+    veil.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;opacity:0';
     renderer.domElement.after(veil);
+    const FADE = reduced ? 300 : 1100;
+    let fadeA = 0, fadeRaf = 0, shiftT = 0;
+    function snapScene(){
+      const src = renderer.domElement, w = src.width, h = src.height, tmp = document.createElement('canvas');
+      tmp.width = w; tmp.height = h;
+      const c = tmp.getContext('2d');
+      c.fillStyle = getComputedStyle(vp).backgroundColor; c.fillRect(0, 0, w, h);   // lo transparente, con el fondo de esa escena
+      c.drawImage(src, 0, 0);
+      if (fadeA > 0 && veil.width){ c.globalAlpha = fadeA; c.drawImage(veil, 0, 0, w, h); }
+      veil.width = w; veil.height = h; veil.getContext('2d').drawImage(tmp, 0, 0);
+      cancelAnimationFrame(fadeRaf); fadeA = 1; veil.style.opacity = 1;
+      // la barra y los botones cambian de claro a oscuro al mismo ritmo
+      document.documentElement.style.setProperty('--scene-fade', FADE + 'ms');
+      document.documentElement.classList.add('scene-shift'); clearTimeout(shiftT);
+      shiftT = setTimeout(() => document.documentElement.classList.remove('scene-shift'), FADE + 50);
+    }
+    function dissolve(){
+      // el reloj arranca después del primer cuadro de la escena nueva, que puede tardar (sombras, reflejos)
+      requestAnimationFrame(() => requestAnimationFrame(t0 => {
+        (function step(now){
+          const k = Math.min(1, Math.max(0, (now - t0)/FADE));
+          fadeA = 1 - k*k*(3 - 2*k); veil.style.opacity = fadeA;
+          if (k < 1) fadeRaf = requestAnimationFrame(step); else fadeA = 0;
+        })(t0);
+      }));
+    }
 
     /* ---------- cámara propuesta: más lejos, más baja, lente más largo ---------- */
     const PROP_FOV = 22;
@@ -9153,11 +9197,9 @@ for (const foot of tips){
     };
     function show(name, prop){
       state.scene = name; state.prop = name === 'noche' || name === 'dorada' ? true : prop;
-      veil.style.opacity = 1;
-      setTimeout(() => {
-        reset(); SCENES[name](state.prop); lift(); goView('tres');
-        dirty = true; veil.style.opacity = 0; ui();
-      }, 230);
+      snapScene();
+      reset(); SCENES[name](state.prop); lift(); goView('tres');
+      dirty = true; ui(); dissolve();
     }
     // el polvo de la lámpara sigue flotando de noche
     let windAt = 0;
@@ -9205,8 +9247,6 @@ const SUPABASE = {url: '', key: ''};   // Project URL and publishable (anon) key
 let galleryDb = null, uid = null, isOwner = false, canWrite = null, docs = [], freshId = null;
 const IMG_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
 const okImg = (s, max) => typeof s === 'string' && s.length < max && IMG_RE.test(s) ? s : null;
-const fmtDate = t => t ? new Date(t).toLocaleDateString(window.I18N.locale, {day:'numeric', month:'short', year:'numeric'}) : '';
-const isMine = d => (uid && d.uid === uid) || isOwner;
 const who = d => d.author || t('anon');
 function renderGallery(){
   els.empty.hidden = docs.length > 0;
@@ -9218,7 +9258,7 @@ function renderGallery(){
     return `<article class="card${d.id === freshId ? ' fresh' : ''}" data-id="${esc(d.id)}">`+
       `<button type="button" class="card-open" data-act="view" aria-label="${esc(t('card.view', {a: who(d)}))}">`+
       `<div class="thumb">${d.thumb ? `<img src="${esc(d.thumb)}" alt="" loading="lazy">` : esc(t('card.noPreview'))}</div></button>`+
-      `<div class="card-body"><p class="card-title"><span class="nm" title="${esc(who(d))}"><bdi>${esc(who(d))}</bdi></span>${x || (d.example ? `<span class="tag">${esc(t('card.example'))}</span>` : '')}</p>`+
+      `<div class="card-body"><p class="card-title"><span class="nm" title="${esc(who(d))}"><bdi>${esc(who(d))}</bdi></span>${x}</p>`+
       (place ? `<p class="card-meta">${d.cc ? flagHTML(d.cc) : ''}<span title="${esc(place)}"><bdi>${esc(place)}</bdi></span></p>` : '') + `</div></article>`;
   }).join('');
   if (viewer.open) syncViewer();
@@ -9250,17 +9290,14 @@ function renderViewer(reload = true){
   const d = docs[vIndex]; if (!d) return;
   const changed = d.id !== vId; vId = d.id;
   $('#vPos').textContent = t('v.pos', {i: vIndex + 1, n: docs.length});
-  $('#vTitle').innerHTML = esc(who(d)) + (d.example ? ` <span class="tag">${esc(t('card.example'))}</span>` : '');
+  $('#vTitle').innerHTML = esc(who(d));
   // the city and the country's name (unless the city as typed already says it), after the flag
   const cn = countryName(d.cc), from = d.origin && cn && !d.origin.toLowerCase().includes(cn.toLowerCase()) ? d.origin + ', ' + cn : d.origin || cn;
   $('#vOriginRow').hidden = !from; $('#vOrigin').innerHTML = (d.cc ? flagHTML(d.cc) + ' ' : '') + esc(from);
   $('#vXRow').hidden = !d.x;
   const xa = $('#vX'); xa.textContent = d.x ? '@' + d.x : ''; if (d.x) xa.href = 'https://x.com/' + encodeURIComponent(d.x); else xa.removeAttribute('href');
-  $('#vDateRow').hidden = !d.createdAt; $('#vDate').textContent = fmtDate(d.createdAt);
   viewer.querySelector('[data-step="-1"]').disabled = vIndex === 0;
   viewer.querySelector('[data-step="1"]').disabled = vIndex >= docs.length - 1;
-  const del = viewer.querySelector('[data-vact="del"]'); del.hidden = !isMine(d);
-  if (changed){ del.dataset.confirm = ''; del.textContent = t('v.del'); del.disabled = false; }
   if (!reload && !changed) return;
   // the thumbnail shows at once, softened; the large picture replaces it when it arrives
   vImg.alt = t('by', {a: who(d)});
@@ -9293,14 +9330,6 @@ async function viewerAction(act, b){
     loadCfg(d.cfg);
     goTo('taller');
     setStatus(t('opened', {a: who(d)}));
-  } else if (act === 'del'){
-    if (b.dataset.confirm !== '1'){ b.dataset.confirm = '1'; b.textContent = t('v.delConfirm'); setTimeout(() => { if (b.dataset.confirm === '1'){ b.dataset.confirm = ''; b.textContent = t('v.del'); } }, 4000); return; }
-    b.disabled = true;
-    try {
-      await galleryDb.remove(d);
-      bigCache.delete(d.id);
-      setStatus(t('deleted', {a: who(d)}));
-    } catch { b.disabled = false; setStatus(t('del.fail'), 'err'); }
   }
 }
 
@@ -9332,7 +9361,8 @@ els.save.addEventListener('click', async () => {
     setText($('#doneTitle'), 'save.okTitle');
     const img = new Image(); img.alt = ''; img.src = big || thumb || ''; img.style.cssText = 'display:block;width:100%;height:100%;object-fit:cover';
     $('#doneShot').replaceChildren(...(big || thumb ? [img] : []));
-    $('#saveForm').hidden = true; $('#saveDone').hidden = false; $('#seeInGallery').focus();
+    shareFile = fileOf(big || thumb); fillShare();
+    $('#saveForm').hidden = true; $('#saveDone').hidden = false; $('#share a').focus();
   } catch (e){
     freshId = prevFresh;
     const code = e && e.code;
@@ -9344,13 +9374,29 @@ els.save.addEventListener('click', async () => {
 });
 // the new card wears a ring for a few seconds when you go see it
 function clearFresh(){ freshId = null; document.querySelectorAll('.card.fresh').forEach(c => c.classList.remove('fresh')); }
-$('#seeInGallery').addEventListener('click', () => {
-  savePop.hidePopover(); goTo('coleccion');
-  // newest first, so the new card is the first one: back to the top of the gallery, where it is in view
-  $('#coleccion').scrollTop = 0;
-  const id = freshId, card = id && document.querySelector(`.card[data-id="${id}"]`);
-  document.querySelectorAll('.card.fresh').forEach(c => c.classList.toggle('fresh', c === card));
-  setTimeout(() => { if (freshId === id) clearFresh(); }, 6000);
+// sharing the saved version. X, WhatsApp and Telegram take a post with the text and the page's address. Instagram has
+// no such link: where the browser can hand files to other apps (phones) it gets the picture itself; elsewhere the text
+// is copied and Instagram opens, to paste it there
+const SHARE_URL = window.claude ? 'https://claude.ai/artifact/SY91mVNvpuRg92aNwe9L2i' : location.origin + location.pathname;
+let shareFile = null;
+const fileOf = d => {
+  if (!d) return null;
+  try { const b = atob(d.split(',')[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+    return new File([u], 'iconic-synth.jpg', {type: 'image/jpeg'}); } catch { return null; }
+};
+function fillShare(){
+  const text = t('share.text'), u = encodeURIComponent(SHARE_URL), tx = encodeURIComponent(text);
+  const href = {x: `https://x.com/intent/post?text=${tx}&url=${u}`, ig: 'https://www.instagram.com/',
+    wa: `https://wa.me/?text=${encodeURIComponent(text + ' ' + SHARE_URL)}`, tg: `https://t.me/share/url?url=${u}&text=${tx}`};
+  document.querySelectorAll('#share a').forEach(a => { a.href = href[a.dataset.net]; a.setAttribute('aria-label', t('share.on', {n: a.textContent.trim()})); });
+}
+$('#share').addEventListener('click', e => {
+  const a = e.target.closest('a[data-net]'); if (!a) return;
+  fillShare();
+  if (a.dataset.net !== 'ig') return;
+  const text = t('share.text') + ' ' + SHARE_URL, files = shareFile ? [shareFile] : [];
+  if (files.length && navigator.canShare && navigator.canShare({files})){ e.preventDefault(); navigator.share({files, text}).catch(() => {}); }
+  else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => setStatus(t('share.copied'), 'ok'), () => {});
 });
 
 // one version as the gallery shows it, whichever database it came from; pics carries its pictures, already checked
