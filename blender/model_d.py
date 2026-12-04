@@ -372,6 +372,17 @@ def knob(gk, gc, gp, T, kind):
     # (common), 26 mm (pointer) and 31 mm (tuning), each just inside the first ticks of its printed scale. The three
     # stand about as tall as one another: the tuning knob is wider, not much taller. Each is drawn on the same 22 mm
     # base and widened about its axis only, so the heights stay as set here.
+    if kind == 'l':
+        # LFO RATE on the left-hand plate, as on the current Model D: no skirt, the fluted body (8 lobes) standing
+        # straight on the plate with a slight foot, a wide aluminium cap, and one white dot low on the front lobe
+        H, CAP, n, d = 1.6, .7, 8, .12
+        flute = lambda t: 1. - d * ((1. - math.cos(n * (t + math.pi / 2))) / 2.) ** 1.6
+        gk.lathe(T, [(1.04, 0., .55), (1.04, .05, .8), (1.0, .13, 1), (.99, .5, 1), (.98, H - .16, 1), (.965, H - .07, 1),
+                     (.94, H - .022, 1), (.9, H, 1), (CAP + .05, H, 0), (CAP + .012, H - .012, 0), (CAP + .005, H - .05, 0)],
+                 n * 10, shape=flute, top=True, bottom=True, uv=True)
+        gc.lathe(T, [(CAP, H - .05), (CAP, H - .002), (CAP - .014, H + .009), (CAP - .035, H + .012)], 56, top=True, uv=True)
+        gp.dot(T, (0., .3, -.99), (0., 0., -1.), .05)
+        return
     sr = {'s': 1.22, 'p': 1.30, 'b': 1.55}[kind] / 1.10
     T0 = T
     T = lambda p: T0((p[0] * sr, p[1], p[2] * sr))
@@ -519,19 +530,26 @@ solid('controller_block', box(LX0, LX1, 1.2, CP - .25, 3.6, ZF - CT), M['body'],
 solid('controller_plate', box(LX0 + .3, LX1 - .3, CP - .25, CP, 3.9, ZF - CT - .3), M['panel'], root, 'panel', .05, 1)
 WX = (-32.2, -28.6); WZ = 12.9
 gs, gw, gm, gc2, gsc = Geo(), Geo(), Geo(), Geo(), Geo()
-# the wheels: a ring of square-cut grip teeth round the rim, and a recessed hub on each face
-teeth = lambda t: 1. + .022 * math.tanh(3. * math.cos(56 * t))
+# the wheels, as on the current Model D: about 44 square-cut grip teeth round the rim (wider than the gaps between
+# them, 2 mm deep), a flat rim band on each face and a deep dish inside it
+teeth = lambda t: 1. - .065 * (1. - math.tanh(9. * (math.cos(44 * t) + .3))) / 2.
 for x in WX:
     gs.box(lambda p: p, x - .95, x + .95, CP - .05, CP + .05, WZ - 3.1, WZ + 3.1)
     Tw = lambda p, x=x: (p[1] + x, p[0] + CP - 1.15, p[2] + WZ)
-    gw.lathe(Tw, [(2.1, -.62, False), (2.25, -.7, False), (3.1, -.7, False), (3.2, -.64), (3.2, .64), (3.1, .7, False), (2.25, .7, False), (2.1, .62, False)],
-             448, shape=teeth, top=True, bottom=True)
+    gw.lathe(Tw, [(2.3, -.34, 0), (2.42, -.62, 0), (2.48, -.65, 0), (2.94, -.65, 0), (3.2, -.65, 1), (3.2, .65, 1),
+                  (2.94, .65, 0), (2.48, .65, 0), (2.42, .62, 0), (2.3, .34, 0)], 528, shape=teeth, top=True, bottom=True)
 gm.box(lambda p: p, WX[0] - .72, WX[0] + .72, CP + 2.03, CP + 2.11, WZ - .1, WZ + .1)
 # LFO RATE knob at the back of the plate, and the GLIDE and DECAY levers beside it (as on the current Model D)
 gk2, gc2b, gp2 = Geo(), Geo(), Geo()
-knob(gk2, gc2b, gp2, T_at(-32.6, CP - .01, 6.7, 1., math.radians(30)), 's')   # just in front of the name board's lip
-for x in (-29.9, -28.25):
-    gc2.profile(lambda p, x=x: (p[0], p[1] * math.cos(.16) + CP + .05, p[2] - .16 * p[1] + 6.1), [(-.62, 0), (.62, 0), (.62, .3), (0, .27), (-.62, .5)], x - .3, x + .3)
+knob(gk2, gc2b, gp2, T_at(-32.6, CP - .01, 6.7, 1., math.radians(30)), 'l')   # just in front of the name board's lip
+# GLIDE (behind) and DECAY (in front): small white levers lying across the plate over the MOD wheel, each in a dark
+# slot, flat on the left and curling up toward the right end (next to its ON)
+LEV_X = -28.75
+_lev = [(-.95, -.03), (.95, -.03), (.95, .63), (.925, .665)] + [(u, .28 + .385 * ((u + .15) / 1.05) ** 2) for u in (.9 - .15 * i for i in range(8))] \
+       + [(-.9, .28), (-.95, .25)]
+for z in (6.2, 7.9):
+    gs.box(lambda p: p, LEV_X - 1.01, LEV_X + 1.01, CP - .05, CP + .045, z - .33, z + .33)
+    gc2.profile_xy(lambda p, z=z: (p[0] + LEV_X, p[1] + CP, p[2] + z), _lev, -.27, .27, smooth_sides=True)
 for x, z in ((LX0 + .8, 4.4), (LX1 - .8, 4.4), (LX0 + .8, ZF - CT - .8), (LX1 - .8, ZF - CT - .8), (-30.4, 9.3), (-30.4, 16.4)):
     gsc.cyl(lambda p, x=x, z=z: (p[0] + x, p[1] + CP, p[2] + z), .22, .2, 0, .06, 20)
 gs.build('wheel_slots', M['dark'], root)

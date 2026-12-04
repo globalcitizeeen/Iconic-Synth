@@ -4283,7 +4283,9 @@ if (detP.y + detM.y > 0.0){ vec3 dg = mat3(viewMatrix) * detG; normal = normaliz
       c.translate(u*W, v*H); c.scale(1.1, 1); c.fillText(s, 0, 0); c.restore();
     };
     put('PITCH', .257, .93, 30); put('MOD.', .771, .93, 30);
-    put('LFO RATE', .2, .317, 22); put('GLIDE', .586, .243, 20); put('DECAY', .821, .243, 20);
+    put('LFO RATE', .2, .317, 22);
+    // GLIDE and DECAY sit one behind the other over the MOD wheel: each name just behind its lever, ON past its raised end
+    put('GLIDE', .70, .116, 19); put('ON', .936, .187, 17); put('DECAY', .70, .236, 19); put('ON', .936, .306, 17);
   };
   drawWheelLegend();
   const wheelTex = canvasTex(wheelCv);
