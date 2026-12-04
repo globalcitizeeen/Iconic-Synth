@@ -252,7 +252,7 @@ html.scene-shift :is(body,body *:not(canvas,svg *)){transition:background-color 
 .day-marks{display:flex;justify-content:space-between;margin-top:4px;font-size:12px;line-height:1.3;color:var(--muted)}
 .day-marks span[aria-current="true"]{color:var(--ink);font-weight:600}
 .more-foot{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
-/* panel angle as a protractor: the instrument in profile, the panel as the needle, its tip a dot on the 18°–80° arc */
+/* panel angle as a protractor: the instrument in profile, the panel as the needle, its tip a dot on the 0°–80° arc (0° lies flat, in line with the case) */
 .tilt{position:relative;flex:none;width:196px;height:110px;color:var(--ink);border-radius:14px;cursor:grab;touch-action:none;outline:none;-webkit-user-select:none;user-select:none}
 .tilt:active{cursor:grabbing}
 .tilt:focus-visible{box-shadow:0 0 0 2px var(--ink)}
@@ -2123,9 +2123,9 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
           </div>
         </section>
         <div class="more-foot">
-          <div class="tilt" id="tilt" role="slider" tabindex="0" aria-valuemin="18" aria-valuemax="80" aria-valuenow="64" aria-valuetext="64°" aria-label="Inclinación del panel" data-i18n-attr="aria-label:angle"><svg id="tiltPic" viewBox="0 0 220 124" aria-hidden="true"></svg><output id="angleOut">64°</output></div>
+          <div class="tilt" id="tilt" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="80" aria-valuenow="64" aria-valuetext="64°" aria-label="Inclinación del panel" data-i18n-attr="aria-label:angle"><svg id="tiltPic" viewBox="0 0 220 124" aria-hidden="true"></svg><output id="angleOut">64°</output></div>
           <div class="tilt-text"><p class="pop-title" data-i18n="angle">Inclinación del panel</p><p class="pop-note" data-i18n="angle.note">La marca larga es la posición de fábrica, 64°.</p></div>
-          <input type="range" id="angle" min="18" max="80" value="64" hidden>
+          <input type="range" id="angle" min="0" max="80" value="64" hidden>
         </div>
       </div>
 
@@ -5808,7 +5808,7 @@ els.angle.addEventListener('input', () => { els.angleOut.textContent = els.angle
 // the panel angle as a protractor: drag the dot along the arc, or use the arrow keys. The hidden range input keeps
 // the value, so everything else reads it as before
 const tilt = $('#tilt'), tiltPic = $('#tiltPic');
-const TILT = {cx:70, cy:100, R:86, min:18, max:80, home:64, ticks:[18, 30, 40, 50, 64, 80]};
+const TILT = {cx:70, cy:100, R:86, min:0, max:80, home:64, ticks:[0, 20, 40, 64, 80]};
 function drawTilt(){
   const a = +els.angle.value, {cx, cy, R} = TILT, rad = d => d*Math.PI/180;
   const p = (d, r = R) => [cx + r*Math.cos(rad(d)), cy - r*Math.sin(rad(d))];
@@ -6992,8 +6992,8 @@ if (fx.x > 0.0){
     return confetti = {meshes, burst, settle, step, reground, floor, get live(){ return live; }};
   }
   // what is under the confetti that misses the instrument: the studio floor, or what each scene puts there
-  let confGround = () => 0;
-  function confettiGround(fn){ confGround = fn || (() => 0); if (confetti){ confetti.reground(); dirty = true; } }
+  let confGround = () => 0, groundMoved = null;   // groundMoved: the rear cable, whose loose plug lies on the same ground
+  function confettiGround(fn){ confGround = fn || (() => 0); if (confetti){ confetti.reground(); dirty = true; } if (groundMoved) groundMoved(); }
   let patHTex = null;
   function setTexture(T, draft = false){
     const on = T.k !== 'ninguna', P = PAT_NEW[T.k];
@@ -7200,24 +7200,39 @@ if (fx.x > 0.0){
       gltf.scene.updateMatrixWorld(true);
       jacks.geometry.computeBoundingBox();
       const lb = jacks.geometry.boundingBox, fl = .5, UP = new THREE.Vector3(0, 1, 0);
-      // after the jack, by default: down behind the instrument to the floor, round its right side and out of frame
-      const floorTail = (start, out) => [
-        new THREE.Vector3(start.x + 3, out.y - 5, out.z - 8), new THREE.Vector3(start.x + 6, 3, bb.min.z - 14),
+      // after the jack, by default: down behind the instrument to the floor, round its right side and out of frame.
+      // Every tail also takes the cable from a loose plug lying behind the instrument (loose = true): then it starts
+      // on the ground, so it skips the drop
+      const floorTail = (start, out, loose) => [
+        ...(loose ? [] : [new THREE.Vector3(start.x + 3, out.y - 5, out.z - 8), new THREE.Vector3(start.x + 6, 3, bb.min.z - 14)]),
         new THREE.Vector3(bb.max.x + 10, fl, bb.min.z - 8), new THREE.Vector3(bb.max.x + 16, fl, bb.max.z - 6),
         new THREE.Vector3(bb.max.x + 6, fl, bb.max.z + 16), new THREE.Vector3(bb.max.x + 26, fl, bb.max.z + 34),
         new THREE.Vector3(bb.max.x + 70, fl, bb.max.z + 40), new THREE.Vector3(bb.max.x + 240, fl, bb.max.z + 70)];
       let tail = floorTail;
+      // folding the panel down takes the jack strip inside the case: once the plug has no room (any point of it below
+      // the side boards' top while still over the case), it comes out of the jack and lies flat behind the instrument,
+      // on whatever is under it there, its tip toward the left; opening the panel plugs it back in
+      const cb = new THREE.Box3().setFromObject(gltf.scene.getObjectByName('cheek_R') || gltf.scene);
+      const roomFor = (start, dir) => {
+        for (let t = 0; t <= 5; t += .5){ const y = start.y + dir.y*t, z = start.z + dir.z*t; if (y < cb.max.y + .3 && z > cb.min.z - .3) return false; }
+        return true;
+      };
       const lay = () => {
         jacks.updateWorldMatrix(true, false);
         const start = jacks.localToWorld(new THREE.Vector3(lb.max.x - .55, (lb.min.y + lb.max.y)/2, lb.min.z));
         const dir = new THREE.Vector3(0, 0, -1).transformDirection(jacks.matrixWorld);
-        const out = start.clone().addScaledVector(dir, 5);
-        return {start, dir, curve: new THREE.CatmullRomCurve3([start, out, ...tail(start, out)], false, 'centripetal')};
+        if (roomFor(start, dir)){
+          const out = start.clone().addScaledVector(dir, 5);
+          return {at: start.clone().addScaledVector(dir, 2.1), dir, curve: new THREE.CatmullRomCurve3([start, out, ...tail(start, out)], false, 'centripetal')};
+        }
+        const z = cb.min.z - 6, at = new THREE.Vector3(start.x, confGround(start.x, z) + .75, z), d = new THREE.Vector3(-1, 0, .25).normalize();
+        const s = at.clone().addScaledVector(d, -2.1), o = s.clone().addScaledVector(d, -3); o.y -= .33;
+        return {at, dir: d, curve: new THREE.CatmullRomCurve3([s, o, ...tail(s, o, true)], false, 'centripetal')};
       };
       const L0 = lay();
       const tube = new THREE.Mesh(new THREE.TubeGeometry(L0.curve, 400, .42, 14, false), new THREE.MeshPhysicalMaterial({color:'#0d0d0f', roughness:.42, clearcoat:.4, clearcoatRoughness:.4}));
       const plug = new THREE.Mesh(new THREE.CylinderGeometry(.75, .75, 4.2, 24), new THREE.MeshPhysicalMaterial({color:'#d8d9dc', metalness:1, roughness:.18}));
-      const seat = ({start, dir}) => { plug.quaternion.setFromUnitVectors(UP, dir); plug.position.copy(start).addScaledVector(dir, 2.1); };
+      const seat = ({at, dir}) => { plug.quaternion.setFromUnitVectors(UP, dir); plug.position.copy(at); };
       seat(L0);
       tube.castShadow = tube.receiveShadow = plug.castShadow = true;
       scene.add(tube, plug);
@@ -7228,6 +7243,7 @@ if (fx.x > 0.0){
         seat(L);
       };
       routeCable = fn => { tail = fn || floorTail; followCable(); dirty = true; };
+      groundMoved = () => { followCable(); dirty = true; };
     }
   }
   const panelGroup = gltf.scene.getObjectByName('panel_pivot');
@@ -8951,9 +8967,13 @@ for (const foot of tips){
       wall.position.set(0, 225 + fy, wz); floor.position.set(0, fy, wz + 450); floor.material = fm; wall.material = wm; table.visible = withTable;
     };
     // el cable cae por detrás del mueble, entre la tapa y la pared, en vez de cruzar el piso
-    // (s: the jack, o: a few centimetres out of it; the cable is laid again from the jack whenever the panel tilts)
-    const behindTable = (s, o) => { const B = TABLE.back; return [
-      new THREE.Vector3(s.x + 3, 1.4, (o.z + B)/2), new THREE.Vector3(s.x + 5, .5, B + 3), new THREE.Vector3(s.x + 6, -.6, B - 1.3),
+    // (s: the jack, o: a few centimetres out of it; the cable is laid again from the jack whenever the panel tilts).
+    // With the plug out (loose, the panel folded down), s and o lie on the top behind the instrument, and the cable
+    // runs on to the edge; on the stand they lie on the floor, and the cable runs along it to the wall
+    const behindTable = (s, o, loose) => { const B = TABLE.back;
+      if (loose && o.y < -1) return [new THREE.Vector3(s.x + 5, o.y, B + 3), new THREE.Vector3(s.x + 8, o.y - 6, B - 2.6)];
+      return [
+      ...(loose ? [] : [new THREE.Vector3(s.x + 3, 1.4, (o.z + B)/2)]), new THREE.Vector3(s.x + 5, .5, B + 3), new THREE.Vector3(s.x + 6, -.6, B - 1.3),
       new THREE.Vector3(s.x + 6.5, -12, B - 2.8), new THREE.Vector3(s.x + 7, -45, B - 3), new THREE.Vector3(s.x + 8, -80, B - 2.6)]; };
 
     // sombra de contacto más densa y ceñida bajo la caja
