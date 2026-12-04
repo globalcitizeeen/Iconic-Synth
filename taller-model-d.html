@@ -1694,12 +1694,12 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
   </button>
 </div>
 <script>
-/* Background music: five original songs in the voice of a Minimoog (funk, motorik, Berlin school, prog, G-funk),
+/* Background music: five original songs in the voice of a Minimoog (glass arpeggio, downtempo, Berlin school, prog, G-funk),
    built with Web Audio, so there is nothing to download. Like the real instrument, the bass and the lead are
    monophonic voices: two detuned saws and a square an octave down into a resonant low-pass with a filter envelope,
    the lead with glide and vibrato into a tape-like echo. Around them: a kick, a noise snare and noise hats (the
    Model D has a noise source), and on some songs a string-machine pad. Each song plays its 16 bars twice, then the
-   next one starts; the ⏭ button skips ahead. These five were picked by ear from ten on 2026-12-01. */
+   next one starts; the ⏭ button skips ahead. These five were picked by ear on 2026-12-04 (three kept from 2026-12-01, two from eight new ones). */
 (() => {
   const box = document.getElementById('music'), btn = document.getElementById('musicBtn');
   const nextBtn = document.getElementById('musicNext');
@@ -1714,27 +1714,27 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
      from bar 0 unless told), lead phrases ([bar, [[step, midi, length]…]]), an optional pad (and its level), how
      far the bass filter opens per bar, and the voices' settings. */
   const SONGS = [
-    // 70s funk: a fat, jumpy bass with the filter snapping on every accent, and a squeaky lead answering it
-    { title:'Funk de perilla', bpm:104, swing:.12,
-      roots:[40,40,45,43], chords:['m','m','M','M'],
-      bass:{0:[0,2,1], 3:[12,1,1], 4:[0,1], 6:[10,1], 7:[12,1], 10:[0,1,1], 11:[3,1], 12:[5,1], 14:[7,1], 15:[10,1]},
-      open:() => .12,
-      kick:'X..x......X..x..', snare:'....X..x....X...', hat:'XxxxXxxxXxxxXxxx', from:{kick:0, hat:0, snare:2},
-      lead:[[4, [[2,79,1],[3,81,1],[4,83,3],[10,86,2],[12,83,4],[18,88,2],[22,86,1],[23,83,1],[24,81,4],
-                 [32,81,2],[34,84,2],[36,83,6],[50,79,1],[51,81,1],[52,79,2],[54,76,6]]],
-            [12, [[0,88,2],[2,86,1],[3,83,1],[4,86,4],[12,83,2],[14,81,2],[18,79,1],[19,81,1],[20,83,4],[26,79,2],
-                 [28,76,4],[34,81,1],[35,84,1],[36,88,4],[42,86,2],[44,84,4],[50,83,2],[52,81,2],[54,79,2],[56,76,8]]]],
-      v:{bassQ:10, bassBase:110, bassPk:1600, accPk:2900, glide:.02, vib:4, echo:2, fb:.18, leadPk:5000, leadSus:2200} },
+    // glassy arpeggio with rests, in ninths, a filter that breathes over the whole song, a pad and long pure notes
+    { title:'Cristal', bpm:96, swing:0,
+      roots:[38,38,35,35,43,43,45,45], chords:['M','M','m','m','M','M','M','M'],
+      arp:{pat:[0,7,112,14,null,19,112,7,0,7,112,14,19,null,14,7], oct:12},
+      open:(bar, i) => .5 - .5*Math.cos(2*Math.PI*(bar*16 + i)/256),
+      pad:{every:2, from:0, gain:.03},
+      kick:'x.......x.......', snare:'................', hat:'....x.......x...', from:{kick:8, hat:4, snare:99},
+      lead:[[4, [[0,81,12],[12,78,4],[16,83,16],[32,86,12],[44,85,4],[48,81,16]]],
+            [8, [[0,78,12],[12,76,4],[16,74,16],[32,78,8],[40,81,8],[48,83,16]]],
+            [12, [[0,86,8],[8,83,8],[16,90,12],[28,88,4],[32,88,16],[48,85,16]]]],
+      v:{bassQ:9, bassBase:300, bassPk:1400, accPk:2000, glide:.12, vib:5, echo:3, fb:.5, leadPk:2400, leadSus:1400, bassGain:.3, wave:['sine','triangle','sine']} },
 
-    // motorik: a steady pulse, the bass in eighths between root and octave, a simple bright tune that glides
-    { title:'Autopista', bpm:116, swing:0,
-      roots:[38,38,43,43,45,43,38,38], chords:['M','M','M','M','M','M','M','M'],
-      bass:{0:[0,2], 2:[12,2], 4:[0,2], 6:[12,2], 8:[0,2,1], 10:[12,2], 12:[7,2], 14:[12,2]},
-      open:(bar, i) => bar >= 8 && bar < 12 ? .5 - .5*Math.cos(Math.PI*(bar - 8 + i/16)/2) : .1,
-      kick:'X.......X.x.....', snare:'....X.......X...', hat:'x.X.x.X.x.X.x.X.', from:{kick:0, hat:0, snare:2},
-      lead:[[4, [[0,78,4],[4,81,4],[8,78,4],[12,76,4],[16,74,8],[24,76,4],[28,78,4],[32,83,8],[40,81,8],[48,79,4],[52,78,4],[56,76,8]]],
-            [12, [[0,81,4],[4,85,4],[8,83,4],[12,81,4],[16,79,8],[24,81,4],[28,83,4],[32,86,8],[40,85,8],[48,83,4],[52,81,4],[56,78,8]]]],
-      v:{bassQ:4, bassBase:260, bassPk:900, accPk:1400, glide:.07, vib:6, echo:3, fb:.38, leadPk:3500, leadSus:1800} },
+    // downtempo: half-time drums, long round bass notes, a warm pad and a soft pentatonic lead that floats on vibrato
+    { title:'Seda', bpm:88, swing:.1,
+      roots:[41,45,38,43], chords:['M','m','m','M'],
+      bass:{0:[0,6,1], 6:[7,2], 8:[12,4], 12:[7,4]},
+      pad:{every:1, from:0, gain:.026},
+      kick:'X.......X.x.....', snare:'........X.......', hat:'x.x.x.x.x.x.x.x.', from:{kick:2, hat:2, snare:4},
+      lead:[[4, [[0,81,6],[6,79,2],[8,77,8],[16,76,4],[20,79,4],[24,81,8],[32,77,6],[38,74,2],[40,72,8],[48,74,8],[56,71,8]]],
+            [12, [[0,84,6],[6,81,2],[8,79,8],[16,84,4],[20,83,4],[24,81,8],[32,86,6],[38,84,2],[40,81,8],[48,83,6],[54,81,2],[56,79,8]]]],
+      v:{bassQ:3, bassBase:160, bassPk:500, accPk:800, glide:.12, vib:10, echo:3, fb:.4, leadPk:2600, leadSus:1500, wave:['triangle','sine','sine']} },
 
     // Berlin school: a hypnotic sixteenth sequence whose filter opens and closes over eight bars, a pad and long notes
     { title:'Secuencia Berlín', bpm:120, swing:0,
@@ -1780,8 +1780,8 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
   }
 
   let ctx = null, master, meter, bass, lead, depth, echo, fb, noise, timer = 0, nextT = 0, step = 0, playing = false;
-  // the playlist opens with Autopista, then follows the list in order
-  let cur = Math.max(0, SONGS.findIndex(s => s.title === 'Autopista')), song = SONGS[cur], STEP = 60 / song.bpm / 4, loops = 0;
+  // the playlist opens with Cristal, then follows the list in order
+  let cur = Math.max(0, SONGS.findIndex(s => s.title === 'Cristal')), song = SONGS[cur], STEP = 60 / song.bpm / 4, loops = 0;
 
   function voice(dest, q, oscs, lfo){
     const filt = ctx.createBiquadFilter(), vca = ctx.createGain();
