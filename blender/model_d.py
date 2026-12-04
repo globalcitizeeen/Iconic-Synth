@@ -368,9 +368,16 @@ def knob(gk, gc, gp, T, kind):
     p: the pointer knob of the rotary switches - the same skirt under a round hub with a narrow nose (and the white
     line along it) and a wide fishtail tail."""
     global P_OUTLINE
+    # Sizes from a straight-on photo of a real panel (scaled by the RANGE-WAVEFORM spacing): skirts of about 24.4 mm
+    # (common), 26 mm (pointer) and 31 mm (tuning), each just inside the first ticks of its printed scale. The three
+    # stand about as tall as one another: the tuning knob is wider, not much taller. Each is drawn on the same 22 mm
+    # base and widened about its axis only, so the heights stay as set here.
+    sr = {'s': 1.22, 'p': 1.30, 'b': 1.55}[kind] / 1.10
+    T0 = T
+    T = lambda p: T0((p[0] * sr, p[1], p[2] * sr))
     SK = [(1.10, 0., 0), (1.10, .035, 0), (1.093, .062, 0), (1.072, .088, 0), (1.03, .13, 0), (.975, .195, 0)]   # the skirt: thin rim, then a cone
     if kind == 'p':
-        H, CAP = 1.3, .44
+        H, CAP = 1.45, .44
         gk.lathe(T, SK + [(.9, .27, 0), (.56, .40, 0)], 64, top=True, uv=True)
         if P_OUTLINE is None: P_OUTLINE = _p_outline()
         def E(a, r):                                              # the height of the top at radius r in direction a
@@ -391,9 +398,9 @@ def knob(gk, gc, gp, T, kind):
         rt = 1.0 - .045; yt = H - (H - .52) * (rt - P_HUB) / .4
         gp.profile(T, [(-(CAP + .02), H + .004), (-.55, H + .004), (-rt, yt + .004), (-rt, yt - .012), (-.55, H - .012), (-(CAP + .02), H - .012)], -.032, .032)
         return
-    s = 1.318 if kind == 'b' else 1.
+    s = 1.
     n, d = (9, .115) if kind == 'b' else (8, .13)                  # lobes and flute depth
-    H, CAP, RB = 1.45 * s, .60 * s, .935
+    H, CAP, RB = (1.65 if kind == 'b' else 1.45), .638, .935         # the cap: 0.58 of the skirt, as in the photo
     t0 = -math.pi / 2                                             # a lobe faces the index
     flute = lambda t: 1. - d * ((1. - math.cos(n * (t - t0))) / 2.) ** 1.6
     # the skirt turns on its own (it needs fewer facets); the body starts inside its cone
@@ -418,7 +425,14 @@ def arc(cz, cy, r, a0, a1, n):
 OUT = 36.2            # half of the outer width
 CT = 1.9              # cheek / board thickness
 IN = OUT - CT         # half of the inner width (34.3)
-ZB, ZF = -20.3, 20.3  # back and front faces of the tray
+ZF = 20.3             # front face of the tray (its back face, ZB, follows from the folded module: see the tray)
+# the tilting module, measured on the original (its other sizes are with the module, below)
+PL = 17.4                     # panel length (hinge -> top end), local -z
+MX, ET = 32.6, .5             # half width of the module, thickness of the aluminium side plates
+TT, TD, TH = 2.2, 2.2, .6     # wood trim: thickness along the panel, depth it covers behind the face, height above it
+# the whole module is scaled so it fills the case: its side plates stand 1.8 mm off the side boards, as on the
+# original (every part keeps the panel's measured proportions; the page works in the module's own units)
+PS = (IN - .18) / MX
 
 # ---------------------------------------------------------------- root
 root = bpy.data.objects.new('ModelD', None); link(root)
@@ -429,12 +443,18 @@ root.scale = (.01, .01, .01)
 # hinge line, then a level top to the back (heights measured on a side-on photo of the instrument)
 CH_F, CH_B, CH_K = 6.5, 9.4, -1.0        # front height (the white keys' top), back height, where the slope meets the level top (z)
 cheek_top = lambda z: CH_B if z <= CH_K else CH_B - (CH_B - CH_F) * (z - CH_K) / (ZF - CH_K)   # the side boards' top line
+# the module hinges where the side boards level off and folds down flat into the tray, closing the case: laid flat,
+# its wood trim ends flush with the tray's back and its top is level with the side boards' (the panel sits that
+# much lower, inside the wooden frame), so the tray's depth and the hinge's height follow from the module
+ZB = CH_K - (PL + TT) * PS               # back face of the tray
+HY = CH_B - TH * PS                      # height of the hinge axis
 cheek = [(ZF, 0.), (ZF, CH_F), (CH_K, CH_B), (ZB, CH_B), (ZB, 0.)]
 for side, (x0, x1) in (('L', (-OUT, -IN)), ('R', (IN, OUT))):
     solid(f'cheek_{side}', prism_zy(cheek, x0, x1), M['cheeks'], root, 'cheeks', .3, 3, grain='z')
 # the front board sits a hair behind the side boards' end grain, so the joint reads as a fine shadow line
 solid('front_board', box(-IN, IN, 0., 5.5, ZF - CT, ZF - .2), M['rail'], root, 'rail', .3, 3)
-solid('back_wall', box(-IN, IN, 0., 7.0, ZB, ZB + CT), M['body'], root, 'body', .25, 3)
+# the back wall stops just under the folded module's trim, which rests over it
+solid('back_wall', box(-IN, IN, 0., HY - TD * PS - .04, ZB, ZB + CT), M['body'], root, 'body', .25, 3)
 solid('floor', box(-IN, IN, 0., 1.2, ZB + CT, ZF - CT), M['body'], root, 'body', .1, 1)
 # the black plinth the case stands on, set well in from every edge
 solid('base_felt', box(-OUT + 1.2, OUT - 1.2, -.4, 0., ZB + 1.2, ZF - 1.2), M['felt'], root, smooth=False)
@@ -529,19 +549,14 @@ decal('legend_wheels', lambda p: (p[0], p[1], p[2]), LX0 + .3, LX1 - .3, 3.9, ZF
 # hinge to the top and never tapers. The top end is square to the panel: the wood trim caps its front part
 # and the jack strip fills the rest; a rounded bend turns it into the long rear plate, which runs parallel to
 # the panel down to a short, square bottom under the hinge. Thin side plates stand just proud of the face.
-PL = 17.4                     # panel length (hinge -> top end), local -z
+# PL, MX, ET, TT, TD, TH and the scale PS are set with the dimensions, since the tray is sized from them.
 FX = 31.6                     # half width of the printed area (legend and controls)
-MX, ET = 32.6, .5             # half width of the module, thickness of the aluminium side plates
 D = 7.0                       # depth of the box, behind the panel face
 RB, RF = 1.4, .5              # radius of the rear bend (top end -> rear plate) and of the bottom corner
 SH = .2                       # sheet thickness of the shell
 LIP = .12                     # side plates stand this much proud of the panel face
-TT, TD, TH = 2.2, 2.2, .6     # wood trim: thickness along the panel, depth it covers behind the face, height above it
 pivot = bpy.data.objects.new('panel_pivot', None); link(pivot, root)
-pivot.location = B(0, NB_Y1 + .02, NB_Z0)      # hinge on the name board's back edge
-# the whole module is scaled so it fills the case: its side plates stand 1.8 mm off the side boards, as on the
-# original (every part keeps the panel's measured proportions; the page works in the module's own units)
-PS = (IN - .18) / MX
+pivot.location = B(0, HY, NB_Z0)      # hinge just behind the name board's back edge, low enough to fold flush
 pivot.scale = (PS, PS, PS)
 
 side_profile = ([(0., LIP), (-PL, LIP)] + arc(-PL + RB, -D + RB, RB, 180, 270, 10) + arc(-RF, -D + RF, RF, 270, 360, 5))
@@ -579,7 +594,10 @@ solid('panel_face', box(-MX + ET, MX - ET, -.25, 0., -PL, -.25), M['panel'], piv
 # black lining inside the box (shows through when the case is made see-through)
 lining = [(-PL + SH + .03, -.25)] + [inn for _, inn in shell_pairs(SH + .03)[:-1]] + [(-SH - .03, -.25)]
 solid('module_interior', prism_zy(lining, -MX + ET + .02, MX - ET - .02), M['interior'], pivot, smooth=False)
-solid('panel_trim', box(-MX, MX, -TD, TH, -PL - TT, -PL), M['trim'], pivot, 'trim', .3, 3)
+# the trim runs from side board to side board, half a millimetre short of each, past the side plates under it, with
+# finely eased edges, so its ends meet the boards as one closed frame (as on the original)
+TW = (IN - .05) / PS
+solid('panel_trim', box(-TW, TW, -TD, TH, -PL - TT, -PL), M['trim'], pivot, 'trim', .12, 2)
 # fasteners: four black screws on the trim's face (measured on the original), two on each side plate near the top end
 gts = Geo()
 for x in (-28.55, -9.5, 9.5, 28.55):
@@ -599,7 +617,8 @@ for i in range(n_k):
     xa = -MX + ET + i * kl
     ghk.cyl(lambda p, xa=xa: (p[1] + xa, p[0], p[2]), .2, .2, .03, kl - .03, 20)
 ghk.build('piano_hinge', M['metal'], pivot)
-glf = Geo(); glf.box(NB_FRAME, -(MX - ET) * PS, (MX - ET) * PS, -.01, .025, .05, .6); glf.build('hinge_leaf', M['metal'], root)
+# the fixed leaf on the name board's back face, rising from the barrel (it shows in the step above the folded panel)
+glf = Geo(); glf.box(lambda p: p, -(MX - ET) * PS, (MX - ET) * PS, HY, HY + .4, NB_Z0 - .03, NB_Z0); glf.build('hinge_leaf', M['metal'], root)
 
 # ---------------------------------------------------------------- the control panel, measured on the original
 # Panel coordinates are millimetres on the printed face: u from its left edge (632 mm wide), v down from its top
