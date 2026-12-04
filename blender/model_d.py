@@ -594,10 +594,11 @@ solid('panel_face', box(-MX + ET, MX - ET, -.25, 0., -PL, -.25), M['panel'], piv
 # black lining inside the box (shows through when the case is made see-through)
 lining = [(-PL + SH + .03, -.25)] + [inn for _, inn in shell_pairs(SH + .03)[:-1]] + [(-SH - .03, -.25)]
 solid('module_interior', prism_zy(lining, -MX + ET + .02, MX - ET - .02), M['interior'], pivot, smooth=False)
-# the trim runs from side board to side board, half a millimetre short of each, past the side plates under it, with
-# finely eased edges, so its ends meet the boards as one closed frame (as on the original)
+# the trim runs from side board to side board, half a millimetre short of each, past the side plates under it, so
+# its ends meet the boards as one closed frame (as on the original). Its edges are rounded exactly like the side
+# boards' (the same radius once the module's scale is undone), so folded down its back and top run on with theirs
 TW = (IN - .05) / PS
-solid('panel_trim', box(-TW, TW, -TD, TH, -PL - TT, -PL), M['trim'], pivot, 'trim', .12, 2)
+solid('panel_trim', box(-TW, TW, -TD, TH, -PL - TT, -PL), M['trim'], pivot, 'trim', .3 / PS, 3)
 # fasteners: four black screws on the trim's face (measured on the original), two on each side plate near the top end
 gts = Geo()
 for x in (-28.55, -9.5, 9.5, 28.55):
