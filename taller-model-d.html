@@ -6008,7 +6008,7 @@ savePop.addEventListener('toggle', e => {
   if (empty && !matchMedia('(pointer: coarse)').matches) empty.focus({preventScroll: true});
 });
 
-/* switch sounds: the snap of a rocker, and for POWER a soft electrical thump with a brief transformer hum. A small
+/* switch sounds: the snap of a rocker, and for POWER a soft, rounded thump with a faint transformer hum. A small
    Web Audio context of its own, opened on the first touch or key (browsers keep audio locked until then, and the tap
    that skips the title counts); silent while the music is muted. */
 const SwitchSound = (() => {
@@ -6041,9 +6041,9 @@ const SwitchSound = (() => {
     s.buffer = noise; f.type = type; f.frequency.value = freq; f.Q.value = q; env(g, t, peak, .001, dur);
     s.connect(f); f.connect(g); g.connect(out); s.start(t); s.stop(t + dur + .02);
   }
-  function sweep(t, type, f0, f1, glide, peak, dur, lp = 0){   // a tone whose pitch drops, optionally darkened
+  function sweep(t, type, f0, f1, glide, peak, dur, lp = 0, attack = .003){   // a tone whose pitch drops, optionally darkened
     const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + glide); env(g, t, peak, .003, dur);
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + glide); env(g, t, peak, attack, dur);
     if (lp){ const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; o.connect(f); f.connect(g); } else o.connect(g);
     g.connect(out); o.start(t); o.stop(t + dur + .05);
   }
@@ -6058,14 +6058,13 @@ const SwitchSound = (() => {
       if (!ready()) return;
       const t = ctx.currentTime + .02;
       snap(t);
-      // the supply kicking in: a falling thump with enough upper harmonics to be heard on laptop speakers, and a
-      // short crackle of current
-      sweep(t + .05, 'triangle', 190, 48, .2, .85, .5, 1400);
-      sweep(t + .05, 'sine', 95, 40, .25, .6, .55);
-      burst(t + .05, .16, 'bandpass', 520, .8, .55);
-      // then a warm mains hum that swells and settles
-      sweep(t + .09, 'sawtooth', 100, 100, .01, .1, 1.5, 520);
-      sweep(t + .09, 'sine', 200, 200, .01, .06, 1.2);
+      // the supply kicking in: a soft, rounded thump (eased in, so it never punches) and a faint breath of current
+      sweep(t + .05, 'triangle', 160, 50, .24, .3, .55, 650, .025);
+      sweep(t + .05, 'sine', 90, 42, .28, .32, .6, 0, .03);
+      burst(t + .06, .12, 'lowpass', 900, .5, .08);
+      // then a warm mains hum that fades in and settles
+      sweep(t + .1, 'sawtooth', 100, 100, .01, .035, 1.4, 360, .3);
+      sweep(t + .1, 'sine', 200, 200, .01, .025, 1.1, 0, .25);
     }
   };
 })();
