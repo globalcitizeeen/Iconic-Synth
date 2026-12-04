@@ -659,30 +659,41 @@ ROCKERS = {'oscMod': (87.2, 56.5, 'L', 'B', True), 'osc3Ctl': (95.5, 126., 'P', 
            'filterMod': (391., 33.8, 'L', 'B', False), 'kb1': (391., 55.8, 'L', 'B', True), 'kb2': (391., 77.5, 'L', 'B', False),
            'main': (586.5, 34.2, 'L', 'A', True), 'a440': (551., 80., 'L', 'A', False), 'power': (620.5, 125.5, 'P', 'K', True)}
 TILT = .13
-def paddle(W, lo=.40, hi=.62, base=.02, n=16):
-    """Across-section of a paddle: a concave top, high at both ends, so the tilted paddle shows one end raised."""
-    h = W / 2
-    return [(-h, base)] + [(u, lo + (hi - lo) * abs(u / h) ** 1.8) for u in (h * (2 * i / n - 1) for i in range(n + 1))] + [(h, base)]
+PAD_LO, PAD_HI, PAD_MID = .40, .60, .12
+def paddle(W, base=.02):
+    """Across-section of a paddle, as on the original: two flat facets that fall from the ends to a short flat floor
+    in the middle, with crisp folds between them (no curve), so the tilted paddle shows one end raised and the
+    other lying almost level. The top corners are just eased."""
+    h, c, e = W / 2, PAD_MID * W, .03
+    return [(-h, base), (-h, PAD_HI - e), (-h + e, PAD_HI), (-c, PAD_LO), (c, PAD_LO), (h - e, PAD_HI), (h, PAD_HI - e), (h, base)]
+def paddle_y(u, W):
+    """Height of the paddle's top at u across it."""
+    h, c = W / 2, PAD_MID * W
+    return PAD_LO + (PAD_HI - PAD_LO) * max(0., (abs(u) - c) / (h - .03 - c))
 gr, grA, grB, grK, gmk = Geo(), Geo(), Geo(), Geo(), Geo()
 for name, (u, v, orient, col, on) in ROCKERS.items():
     X, Z = P(u, v)
     big = name == 'power'
-    W, Dp = (2.2, 1.1) if col == 'K' and orient == 'L' else ((1.0, 2.4) if big else ((2.1, 1.15) if orient == 'L' else (.9, 2.1)))
+    # sizes measured on a straight-on photo of a real panel: landscape paddles about 22 x 8.6 mm (the black
+    # selectors 21.5 x 8.5), portrait ones 9.2 x 22 mm, POWER a small 6.2 x 15 mm paddle; each sits in a thin dark
+    # frame about half a millimetre wider
+    W, Dp = (2.15, .85) if col == 'K' and orient == 'L' else ((.62, 1.5) if big else ((2.24, .86) if orient == 'L' else (.92, 2.2)))
+    FR = .06
     if orient == 'L':
         th = -TILT if on else TILT                       # on: the left end stands up
         c, s_ = math.cos(th), math.sin(th)
         Tr = lambda p, X=X, Z=Z, c=c, s_=s_: (p[0] * c - (p[1] - .1) * s_ + X, p[0] * s_ + (p[1] - .1) * c + .1 + FACE_Y, p[2] + Z)
-        (grA if col == 'A' else grB if col == 'B' else grK).profile_xy(Tr, paddle(W), -Dp / 2, Dp / 2, smooth_sides=True)
-        gr.box(T_at(X, FACE_Y - .02, Z), -W / 2 - .1, W / 2 + .1, 0., .1, -Dp / 2 - .1, Dp / 2 + .1)
-        if col == 'K':                                   # the white mark across the selector's left half
-            yt = .40 + .22 * abs(-.55 / (W / 2)) ** 1.8
-            gmk.box(Tr, -.6, -.5, yt - .02, yt + .014, -Dp / 2 + .14, Dp / 2 - .14)
+        (grA if col == 'A' else grB if col == 'B' else grK).profile_xy(Tr, paddle(W), -Dp / 2, Dp / 2, smooth_sides=False)
+        gr.box(T_at(X, FACE_Y - .02, Z), -W / 2 - FR, W / 2 + FR, 0., .08, -Dp / 2 - FR, Dp / 2 + FR)
+        if col == 'K':                                   # the white mark across the selector's left half, on its facet
+            ya, yb = paddle_y(-.6, W), paddle_y(-.5, W)
+            gmk.profile_xy(Tr, [(-.6, ya - .02), (-.5, yb - .02), (-.5, yb + .012), (-.6, ya + .012)], -Dp / 2 + .1, Dp / 2 - .1)
     else:
         th = TILT if on else -TILT                       # on: the bottom end (toward the hinge) stands up
         c, s_ = math.cos(th), math.sin(th)
         Tr = lambda p, X=X, Z=Z, c=c, s_=s_: (p[0] + X, p[2] * s_ + (p[1] - .1) * c + .1 + FACE_Y, p[2] * c - (p[1] - .1) * s_ + Z)
-        (grA if col == 'A' else grB if col == 'B' else grK).profile(Tr, paddle(Dp), -W / 2, W / 2, smooth_sides=True)
-        gr.box(T_at(X, FACE_Y - .02, Z), -W / 2 - .1, W / 2 + .1, 0., .1, -Dp / 2 - .1, Dp / 2 + .1)
+        (grA if col == 'A' else grB if col == 'B' else grK).profile(Tr, paddle(Dp), -W / 2, W / 2, smooth_sides=False)
+        gr.box(T_at(X, FACE_Y - .02, Z), -W / 2 - FR, W / 2 + FR, 0., .08, -Dp / 2 - FR, Dp / 2 + FR)
 gr.build('rocker_housings', M['dark'], pivot)
 grA.build('rockers_mixer', M['rockerA'], pivot, 'rockerA')
 grB.build('rockers_control', M['rockerB'], pivot, 'rockerB')
