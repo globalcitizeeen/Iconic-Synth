@@ -7189,6 +7189,7 @@ if (fx.x > 0.0){
   synth.add(gltf.scene);
   let followCable = null;   // lays the patch cable again when the panel tilts
   let routeCable = null;    // a scene sends the cable another way after the jack: routeCable(tail), or back with routeCable(null)
+  let cableShot = null;     // for the gallery picture: hides the patch cable and its plug; returns how to show them again
   { // the floor reflection fades with distance from the instrument's footprint
     const bb = new THREE.Box3().setFromObject(gltf.scene), cx = (bb.min.x + bb.max.x)/2, cz = (bb.min.z + bb.max.z)/2;
     mirror.material.uniforms.uBox.value.set(cx, cz, (bb.max.x - bb.min.x)/2, (bb.max.z - bb.min.z)/2);
@@ -7318,6 +7319,10 @@ if (fx.x > 0.0){
         if (plugged) draw(J.O, J.axis, false); else { const R = restPose(J.O.x); draw(R.O, R.axis, true); }
       };
       followCable();
+      cableShot = () => {
+        const tv = tube.visible, pv = plug.visible; tube.visible = plug.visible = false;
+        return () => { tube.visible = tv; plug.visible = pv; };
+      };
       routeCable = fn => { tail = fn || floorTail; followCable(); dirty = true; };
       groundMoved = () => { followCable(); dirty = true; };
     }
@@ -8488,10 +8493,14 @@ diffuseColor.rgb *= mix(1.0, 0.4, 1.0 - smoothstep(-0.02, 0.07, vSp.y));`)
 
   /* snapshots */
   // the gallery's picture: whatever the scene on screen, it is taken in the neutral studio light on white, and the
-  // scene comes back right after. With Confeti, only the bits on the instrument go in the picture, not the floor's
+  // scene comes back right after. With Confeti, only the bits on the instrument go in the picture, not the floor's.
+  // Every picture has the panel at its factory angle (64°), whatever the angle on screen, and no patch cable
   function compose(w, h, {view} = {}){
     const size = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio();
     const cp = camera.position.clone(), ct = controls.target.clone(), ca = camera.aspect;
+    const angWas = +els.angle.value, angShot = +els.angle.defaultValue;
+    if (angWas !== angShot) setAngle(angShot);
+    const cableBack = cableShot && cableShot();
     ESCENAS.neutral();
     const conf = confettiOn && confetti; if (conf) conf.floor(false);
     const moodWas = moodK; if (moodWas) applyMood(0);
@@ -8506,6 +8515,8 @@ diffuseColor.rgb *= mix(1.0, 0.4, 1.0 - smoothstep(-0.02, 0.07, vSp.y));`)
     if (conf) conf.floor(true);
     renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y, false); camera.aspect = ca; fitFov(); setStage(pageDark());
     if (moodWas) applyMood(moodWas);
+    if (cableBack) cableBack();
+    if (angWas !== angShot) setAngle(angWas);
     ESCENAS.reapply();
     camera.position.copy(cp); controls.target.copy(ct); camera.updateProjectionMatrix(); controls.update();
     renderer.render(scene, camera);
