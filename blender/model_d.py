@@ -172,7 +172,7 @@ def solid(name, bm, mat, parent=None, zone=None, bevel=0., segs=3, grain='x', an
 class Geo:
     """Vertex/face accumulator for parametric parts (knobs, wheels, jacks). Every part is a closed solid whose faces
     share their vertices, so the normals all point outward (single-sided materials never show a part's inside)."""
-    def __init__(self): self.v, self.f, self.s = [], [], []
+    def __init__(self): self.v, self.f, self.s, self.uv = [], [], [], {}
     def _add(self, verts, faces, smooth, T):
         base = len(self.v)
         self.v += [T(p) for p in verts]
@@ -197,18 +197,50 @@ class Geo:
     def profile_xy(self, T, pts_xy, z0, z1, smooth_sides=False):
         """Profile in (x, y), extruded along z."""
         self._prism(T, [(x, y, z0) for x, y in pts_xy], [(x, y, z1) for x, y in pts_xy], smooth_sides)
-    def lathe(self, T, prof, seg=64, shape=None, smooth=True, top=False, bottom=False):
+    def lathe(self, T, prof, seg=64, shape=None, smooth=True, top=False, bottom=False, uv=False):
         """Surface of revolution about y, rings sharing vertices so the profile shades smoothly.
         prof: [(radius, y) | (radius, y, False)] bottom to top; shape(t) scales the radius of the rings
         not marked False, by direction (t = angle in the x-z plane). top / bottom close the end rings."""
         sh = shape or (lambda t: 1.)
         ts = [2 * math.pi * i / seg for i in range(seg)]
-        rings = [[(p[0] * (sh(t) if len(p) < 3 or p[2] else 1.) * math.cos(t), p[1], p[0] * (sh(t) if len(p) < 3 or p[2] else 1.) * math.sin(t)) for t in ts] for p in prof]
+        # a third value weighs the shape on that ring: False / 0 = round, 1 = full shape, in between = blended
+        k = lambda p, t: 1. + (p[2] if len(p) > 2 else 1.) * (sh(t) - 1.)
+        rings = [[(p[0] * k(p, t) * math.cos(t), p[1], p[0] * k(p, t) * math.sin(t)) for t in ts] for p in prof]
         verts = [v for r in rings for v in r]
         faces = [(k * seg + i, k * seg + (i + 1) % seg, (k + 1) * seg + (i + 1) % seg, (k + 1) * seg + i) for k in range(len(rings) - 1) for i in range(seg)]
+        f0 = len(self.f)
         base = self._add(verts, faces, smooth, T)
+        if uv: self._wrap_uv(f0, rings, seg)
         if top: self._faces(base, [tuple(range((len(rings) - 1) * seg, len(rings) * seg))], False)
         if bottom: self._faces(base, [tuple(range(seg))], False)
+    def rings(self, T, rings, smooth=True, top=False, bottom=False):
+        """Surface through rings of equal length (bottom to top), each a closed loop of (x, y, z) points."""
+        n = len(rings[0])
+        faces = [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for k in range(len(rings) - 1) for i in range(n)]
+        f0 = len(self.f)
+        base = self._add([v for r in rings for v in r], faces, smooth, T)
+        self._wrap_uv(f0, rings, n)
+        if top: self._faces(base, [tuple(range((len(rings) - 1) * n, len(rings) * n))], False)
+        if bottom: self._faces(base, [tuple(range(n))], False)
+    def _wrap_uv(self, f0, rings, n):
+        """UVs for the side faces just added from f0 on (1 unit = 1 cm): u runs round the turn, v along the rings."""
+        ru = max(math.hypot(p[0], p[2]) for r in rings for p in r)
+        vs = [0.]
+        for a, b in zip(rings, rings[1:]): vs.append(vs[-1] + sum(math.dist(p, q) for p, q in zip(a, b)) / n)
+        us = [2 * math.pi * ru * i / n for i in range(n + 1)]
+        for k in range(len(rings) - 1):
+            for i in range(n):
+                fi = f0 + k * n + i   # by vertex, since building may flip a face and reorder its corners
+                self.uv[fi] = dict(zip(self.f[fi], [(us[i], vs[k]), (us[i + 1], vs[k]), (us[i + 1], vs[k + 1]), (us[i], vs[k + 1])]))
+    def dot(self, T, c, nrm, r, seg=16, depth=.012, lift=.004):
+        """A small round paint dot centred on c, lying on a surface of normal nrm (a short closed cylinder)."""
+        l = math.sqrt(sum(v * v for v in nrm)); n = [v / l for v in nrm]
+        a = [1., 0., 0.] if abs(n[0]) < .9 else [0., 0., 1.]
+        u = [a[1] * n[2] - a[2] * n[1], a[2] * n[0] - a[0] * n[2], a[0] * n[1] - a[1] * n[0]]
+        lu = math.sqrt(sum(v * v for v in u)); u = [v / lu for v in u]
+        w = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]]
+        ring = lambda h: [tuple(c[j] + n[j] * h + r * (math.cos(t) * u[j] + math.sin(t) * w[j]) for j in range(3)) for t in (2 * math.pi * i / seg for i in range(seg))]
+        self._prism(T, ring(-depth), ring(lift), True)
     def build(self, name, mat, parent=None, zone=None, grain='x', crease=35):
         me = bpy.data.meshes.new(name)
         me.from_pydata([B(*p) for p in self.v], [], self.f)
@@ -223,6 +255,12 @@ class Geo:
         me.materials.append(mat)
         ob = link(bpy.data.objects.new(name, me), parent, zone)
         box_uv(ob, grain)
+        if self.uv:
+            bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
+            uv = bm.loops.layers.uv.verify()
+            for fi, uvs in self.uv.items():
+                for l in bm.faces[fi].loops: l[uv].uv = uvs[l.vert.index]
+            bm.to_mesh(me); bm.free()
         return ob
 
 def disc_uv(ob):
@@ -280,23 +318,96 @@ def decal(name, T, x0, x1, c0, c1, off, mat, parent=None, zone=None, normal=None
     return bm_object(name, bm, mat, parent, zone)
 
 
+def _ray_exit(poly, a):
+    """How far a ray from the origin at angle a (x = cos, z = sin) runs before it leaves the polygon (0 if it misses)."""
+    dx, dz = math.cos(a), math.sin(a); best = 0.
+    for i in range(len(poly)):
+        (x0, z0), (x1, z1) = poly[i], poly[(i + 1) % len(poly)]
+        ex, ez = x1 - x0, z1 - z0
+        den = dx * ez - dz * ex
+        if abs(den) < 1e-12: continue
+        t = (x0 * ez - z0 * ex) / den; s = (x0 * dz - z0 * dx) / den
+        if t > 0 and -1e-9 <= s <= 1 + 1e-9: best = max(best, t)
+    return best
+
+# the pointer knob's footprint seen from above (local x, z; it points to -z): a round hub, a narrow nose that carries
+# the white line, and a wide tail that flares out to a fishtail notch, as on the RANGE and WAVEFORM knobs
+P_HUB = .6
+P_NOSE = [(-.2, -.25), (.2, -.25), (.1, -1.0), (-.1, -1.0)]
+P_TAIL = [(-.3, .25), (.3, .25), (.5, .97), (0., .83), (-.5, .97)]
+def _p_outline():
+    r = lambda a: max(P_HUB, _ray_exit(P_NOSE, a), _ray_exit(P_TAIL, a))
+    angs = {round(2 * math.pi * i / 96, 6) for i in range(96)}
+    for x, z in P_NOSE + P_TAIL:                                  # the corners, so they stay crisp
+        if math.hypot(x, z) > P_HUB: angs.add(round(math.atan2(z, x) % (2 * math.pi), 6))
+    N = 7200                                                      # where a fin's side leaves the hub
+    prev = r(0.) > P_HUB + 1e-6
+    for i in range(1, N + 1):
+        a = 2 * math.pi * i / N; cur = r(a) > P_HUB + 1e-6
+        if cur != prev:
+            lo, hi = 2 * math.pi * (i - 1) / N, a
+            for _ in range(40):
+                mid = (lo + hi) / 2
+                if (r(mid) > P_HUB + 1e-6) == prev: lo = mid
+                else: hi = mid
+            angs.add(round((hi if cur else lo) % (2 * math.pi), 6))
+        prev = cur
+    angs = sorted(a for a in angs)
+    out = [angs[0]]
+    for a in angs[1:]:
+        if a - out[-1] > 1e-4: out.append(a)
+    return [(a, r(a)) for a in out]
+P_OUTLINE = None
+
 def knob(gk, gc, gp, T, kind):
-    """Black bakelite knob, its spun-aluminium cap and its white index line, in cm (local y = the knob's axis).
-    s: the common knob; b: the large tuning knob of oscillators 2 and 3; p: the pointer knob of the rotary switches."""
+    """Black bakelite knob, its spun-aluminium cap and its white index, in cm (local y = the knob's axis; it points
+    to -z, 12 o'clock, before it is turned).
+    s: the common knob; b: the large tuning knob of oscillators 2 and 3 - a glossy flared skirt and a fluted body
+    (broad round lobes between narrow concave flutes that run out into little scoops just above the skirt), the
+    aluminium disc set into the top, and two white dots, one on the top ring and one on the skirt.
+    p: the pointer knob of the rotary switches - the same skirt under a round hub with a narrow nose (and the white
+    line along it) and a wide fishtail tail."""
+    global P_OUTLINE
+    SK = [(1.10, 0., 0), (1.10, .035, 0), (1.093, .062, 0), (1.072, .088, 0), (1.03, .13, 0), (.975, .195, 0)]   # the skirt: thin rim, then a cone
     if kind == 'p':
-        R, H, CAP = 1.1, 1.3, .55
-        tip = lambda t: 1. + .36 * math.exp(-(math.atan2(math.sin(t + math.pi / 2), math.cos(t + math.pi / 2)) / .42) ** 2)
-        gk.lathe(T, [(1.15, 0., False), (1.15, .08, False), (1.09, .15, False), (1.0, .25, False), (.9, .27), (.89, .7), (.88, H - .08), (.85, H - .02), (.8, H), (CAP + .02, H, False)], 96, shape=tip, top=True, bottom=True)
-        gc.lathe(T, [(CAP, H - .02), (CAP, H + .035), (CAP - .035, H + .06)], 64, top=True)
-        gp.box(T, -.04, .04, H - .004, H + .012, -1.03, -CAP - .03)            # the pointer line along the fin
+        H, CAP = 1.3, .44
+        gk.lathe(T, SK + [(.9, .27, 0), (.56, .40, 0)], 64, top=True, uv=True)
+        if P_OUTLINE is None: P_OUTLINE = _p_outline()
+        def E(a, r):                                              # the height of the top at radius r in direction a
+            if r <= P_HUB + 1e-6: return H
+            f = min(1., (r - P_HUB) / .4)
+            return H - (H - .52) * f if math.sin(a) < 0 else H - .04 - .24 * f   # nose (to -z) or tail
+        ring = lambda fr, fy: [(fr(a, r) * math.cos(a), fy(a, r), fr(a, r) * math.sin(a)) for a, r in P_OUTLINE]
+        gk.rings(T, [ring(lambda a, r: r, lambda a, r: .06),
+                     ring(lambda a, r: r, lambda a, r: E(a, r) - .045),
+                     ring(lambda a, r: r - .012, lambda a, r: E(a, r) - .012),
+                     ring(lambda a, r: r - .045, lambda a, r: E(a, r - .045)),
+                     ring(lambda a, r: .55, lambda a, r: H),
+                     ring(lambda a, r: CAP + .03, lambda a, r: H),
+                     ring(lambda a, r: CAP + .008, lambda a, r: H - .015),
+                     ring(lambda a, r: CAP + .004, lambda a, r: H - .05)], top=True, bottom=True)
+        gc.lathe(T, [(CAP, H - .05), (CAP, H - .002), (CAP - .012, H + .008), (CAP - .03, H + .011)], 48, top=True, uv=True)
+        # the white line: from the cap down the nose to its tip, painted on the slope
+        rt = 1.0 - .045; yt = H - (H - .52) * (rt - P_HUB) / .4
+        gp.profile(T, [(-(CAP + .02), H + .004), (-.55, H + .004), (-rt, yt + .004), (-rt, yt - .012), (-.55, H - .012), (-(CAP + .02), H - .012)], -.032, .032)
         return
-    s, H, CAP = (1.318, 1.72, .965) if kind == 'b' else (1., 1.42, .735)
-    R = 1.1 * s
-    gk.lathe(T, [(R, 0.), (R, .08), (1.04 * s, .16), (.95 * s, .30), (.90 * s, .31), (.885 * s, .7 * H), (.87 * s, H - .1), (.845 * s, H - .03), (.80 * s, H), (CAP + .02, H)],
-             72, top=True, bottom=True)
-    gc.lathe(T, [(CAP, H - .02), (CAP, H + .035), (CAP - .035, H + .06)], 72, top=True)
-    # the index: a white line on the skirt's slope, pointing at 12 o'clock before the knob is turned
-    gp.profile(T, [(-.955 * s, .318), (-1.065 * s, .175), (-1.065 * s, .15), (-.955 * s, .293)], -.035, .035)
+    s = 1.318 if kind == 'b' else 1.
+    n, d = (9, .115) if kind == 'b' else (8, .13)                  # lobes and flute depth
+    H, CAP, RB = 1.45 * s, .60 * s, .935
+    t0 = -math.pi / 2                                             # a lobe faces the index
+    flute = lambda t: 1. - d * ((1. - math.cos(n * (t - t0))) / 2.) ** 1.6
+    # the skirt turns on its own (it needs fewer facets); the body starts inside its cone
+    gk.lathe(T, [(p[0] * s, p[1] * s, 0) for p in SK] + [(.93 * s, .245 * s, 0), (.7 * s, .3 * s, 0)], 64, top=True, uv=True)
+    prof = [(.96 * s, .2 * s, .3), (RB * s, .275 * s, .45), (.925 * s, .33 * s, .8), (.92 * s, .42 * s, 1),
+        (.91 * s, H - .16 * s, 1), (.9 * s, H - .08 * s, 1), (.877 * s, H - .025 * s, 1),
+        (.84 * s, H, 1), (CAP + .05 * s, H, 0), (CAP + .012 * s, H - .012 * s, 0), (CAP + .005 * s, H - .05 * s, 0)]
+    gk.lathe(T, prof, n * 10, shape=flute, top=True, uv=True)
+    gc.lathe(T, [(CAP, H - .05 * s), (CAP, H - .002 * s), (CAP - .014 * s, H + .009 * s), (CAP - .035 * s, H + .012 * s)], 56, top=True, uv=True)
+    # the index: two white dots toward 12 o'clock, one on the top ring by the cap, one on the skirt's cone
+    gp.dot(T, (0., H, -(CAP + .1 * s)), (0., 1., 0.), .045 * s)
+    (r0, y0), (r1, y1) = (1.072 * s, .088 * s), (1.03 * s, .13 * s)
+    nr, ny = (y1 - y0), (r0 - r1)
+    gp.dot(T, (0., (y0 + y1) / 2, -(r0 + r1) / 2), (0., ny, -nr), .045 * s)
 
 def arc(cz, cy, r, a0, a1, n):
     """Points (z, y) on a circular arc, angles in degrees, both ends included."""
