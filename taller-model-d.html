@@ -6010,7 +6010,7 @@ savePop.addEventListener('toggle', e => {
 
 /* switch sounds: the snap of a rocker, and for POWER a soft, rounded thump with a faint transformer hum. A small
    Web Audio context of its own, opened on the first touch or key (browsers keep audio locked until then, and the tap
-   that skips the title counts); silent while the music is muted. */
+   that skips the title counts). Like the keys, they belong to the instrument, so muting the music leaves them on. */
 const SwitchSound = (() => {
   let ctx = null, noise = null, out = null;
   // created on demand rather than only inside a touch: this script can start after the tap that skips the title, and
@@ -6031,7 +6031,7 @@ const SwitchSound = (() => {
   };
   ['pointerdown', 'keydown'].forEach(t => addEventListener(t, () => open(true), {capture: true}));
   const ready = () => {
-    if (document.getElementById('music')?.dataset.state === 'muted' || !open()) return false;
+    if (!open()) return false;
     if (ctx.state !== 'running') ctx.resume();
     return true;
   };
@@ -6058,13 +6058,15 @@ const SwitchSound = (() => {
       if (!ready()) return;
       const t = ctx.currentTime + .02;
       snap(t);
-      // the supply kicking in: a soft, rounded thump (eased in, so it never punches) and a faint breath of current
-      sweep(t + .05, 'triangle', 160, 50, .24, .3, .55, 650, .025);
-      sweep(t + .05, 'sine', 90, 42, .28, .32, .6, 0, .03);
-      burst(t + .06, .12, 'lowpass', 900, .5, .08);
-      // then a warm mains hum that fades in and settles
-      sweep(t + .1, 'sawtooth', 100, 100, .01, .035, 1.4, 360, .3);
-      sweep(t + .1, 'sine', 200, 200, .01, .025, 1.1, 0, .25);
+      // the supply kicking in: a soft, rounded thump (eased in, so it never punches) and a faint breath of current;
+      // its body sits in the mids too, so laptop and phone speakers, which drop the lows, still carry it
+      sweep(t + .05, 'triangle', 220, 55, .26, .36, .55, 1100, .02);
+      sweep(t + .05, 'sine', 90, 42, .28, .3, .6, 0, .03);
+      sweep(t + .05, 'sine', 440, 190, .3, .14, .4, 0, .02);
+      burst(t + .06, .12, 'lowpass', 1200, .5, .07);
+      // then a warm mains hum that fades in and settles, with enough overtones to be heard on small speakers
+      sweep(t + .1, 'sawtooth', 100, 100, .01, .045, 1.4, 750, .3);
+      sweep(t + .1, 'sine', 200, 200, .01, .03, 1.1, 0, .25);
     }
   };
 })();
@@ -7538,6 +7540,9 @@ if (fx.x > 0.0){
   // with its sound, and the pilot lamp warms up (a short flicker, then steady). lampGain: how bright a scene makes the
   // lamp read while it is on (more at night); off is always dark
   let powerPart = null, poweredUp = false, landedAt = 0, lampLvl = 0, lampTo = 0, lampGain = 1;
+  // browsers keep sound locked until the first touch or key, so the instrument waits for it to switch on audibly
+  let touched = !!(navigator.userActivation && navigator.userActivation.hasBeenActive);
+  ['pointerdown', 'keydown'].forEach(t => addEventListener(t, () => { touched = true; }, {capture: true, once: true}));
   let voice = null;
   const ensureVoice = () => voice || (voice = createSynth(ctl));
   const touchSound = () => { if (voice) voice.refresh(); };
@@ -8309,8 +8314,9 @@ diffuseColor.rgb *= mix(1.0, 0.4, 1.0 - smoothstep(-0.02, 0.07, vSp.y));`)
     if (intro) stepIntro(now);
     stepParts(now);
     stepMood(now, dt);
-    // switch on once the presentation is over (the flight landed, or was cut short by a touch)
-    if (!poweredUp && !intro && now > Math.max(INTRO.at + 350, landedAt + 300)) powerUp();
+    // switch on once the presentation is over (the flight landed, or was cut short by a touch) and the page has been
+    // touched, so the power-on is heard
+    if (!poweredUp && touched && !intro && now > Math.max(INTRO.at + 350, landedAt + 300)) powerUp();
     if (lampLvl !== lampTo){   // the pilot lamp warms up with a slight flicker and goes out quickly
       lampLvl += (lampTo - lampLvl) * (lampTo > lampLvl ? Math.min(1, dt*5) : Math.min(1, dt*14));
       if (Math.abs(lampTo - lampLvl) < .02) lampLvl = lampTo;
