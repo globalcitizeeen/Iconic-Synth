@@ -8429,8 +8429,6 @@ diffuseColor.rgb *= mix(1.0, 0.4, 1.0 - smoothstep(-0.02, 0.07, vSp.y));`)
     hoverRaf = requestAnimationFrame(() => {
       const o = hit(e), z = o && o.userData.zone, p = o && o.userData.part, r = vp.getBoundingClientRect();
       cvs.style.cursor = p && (p.kind === 'knob' || p.kind === 'wheel') ? 'grab' : z ? 'pointer' : 'grab';
-      els.hoverTag.hidden = !z;
-      if (z){ els.hoverTag.textContent = ZONE_NAME[z] + (p ? ` · ${window.I18N.t('hint.' + p.kind)}` : ''); els.hoverTag.style.left = (e.clientX - r.left) + 'px'; els.hoverTag.style.top = (e.clientY - r.top) + 'px'; }
     });
   });
   cvs.addEventListener('pointerup', e => {
