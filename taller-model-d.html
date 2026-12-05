@@ -529,8 +529,9 @@ html.scene-shift :is(body,body *:not(canvas,svg *)){transition:background-color 
   .tex canvas{width:56px;height:56px}
   .tex{font-size:11px}
 }
-/* Música: five Minimoog-style songs synthesized in the page, pinned top left over both screens. Browsers hold sound
-   until the first touch or key, so it starts then (usually the tap that skips the title). The pill ("Así suena ❤️")
+/* Música: five Minimoog-style songs synthesized in the page, pinned top left over both screens. It tries to start
+   as the page opens; browsers that hold sound until the first touch or key start it then (usually the tap that
+   skips the title). The pill ("Así suena ❤️")
    mutes it; ⏭ skips to the next song. */
 .listen-btn{position:fixed;z-index:21;top:calc(env(safe-area-inset-top,0px) + (var(--nav) - 44px) / 2);left:max(16px,env(safe-area-inset-left,0px));height:44px;display:flex;align-items:center;gap:2px;padding:0 4px;border-radius:999px;color:var(--ink)}
 .listen-btn button{display:flex;align-items:center;height:36px;border:none;border-radius:999px;background:transparent;color:inherit;font:inherit;cursor:pointer;transition:background .15s,color .15s}
@@ -2189,6 +2190,14 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
     else ctx.resume().then(() => { clearInterval(timer); tick(); timer = setInterval(tick, 50); runMeter(); });
   });
   show();
+  // Try right away: where the browser allows sound before any touch (Chrome once the visitor has come back a few
+  // times, a site given permission, Firefox or Safari set to allow it) the song plays from the first second. Elsewhere
+  // the audio stays suspended and the first touch or key starts it, as above. getAutoplayPolicy, where it exists,
+  // spares the attempt when the answer is already no.
+  if (!muted && !document.hidden){
+    const policy = navigator.getAutoplayPolicy ? navigator.getAutoplayPolicy('audiocontext') : '';
+    if (policy !== 'disallowed') start();
+  }
 })();
 </script>
 
