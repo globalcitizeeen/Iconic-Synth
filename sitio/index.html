@@ -330,6 +330,9 @@ html.scene-shift :is(body,body *:not(canvas,svg *)){transition:background-color 
 .status{font-size:13px;margin:0;color:var(--faint)}
 .status.ok{color:var(--accent)}
 .status.err{color:var(--danger)}
+#popStatus{margin-top:22px}
+#popStatus:empty{display:none}
+#popStatus:not(:empty) + #saveBtn{margin-top:12px}
 
 /* save popover: a preview of the picture that goes to the gallery, the version's name, then who made it */
 .save-pop{margin:auto;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;border:none;border-radius:20px;padding:24px;background:var(--glass);color:var(--ink);box-shadow:var(--pop-shadow)}
@@ -391,15 +394,17 @@ html.scene-shift :is(body,body *:not(canvas,svg *)){transition:background-color 
 :root[data-theme="dark"] .city-list li.on{background:#2c2c30}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .city-list{background:#1f1f22}:root:not([data-theme="light"]) .city-list li.on{background:#2c2c30}}
 #saveBtn{width:100%;margin-top:22px}
+#saveBtn.busy:disabled{opacity:1;cursor:progress}
 .save-done{text-align:center;padding:36px 0 0}
 .save-done h3{padding:0}
 .save-done .shot{margin-bottom:18px}
 .save-done h3{margin-bottom:6px}
-.save-done p{margin:0 0 20px;font-size:14px;color:var(--muted)}
+.save-done p{margin:0 0 20px;font-size:14px;color:var(--muted);text-wrap:balance}
 /* once saved, the only thing left to do is share it: four networks side by side, each its mark over its name */
 .share{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .share a{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 4px 12px;border-radius:14px;background:var(--surface-3);color:var(--ink);text-decoration:none;font-size:13px;font-weight:500;line-height:1.2;transition:transform .15s,opacity .15s}
 .share a:hover{transform:translateY(-1px);opacity:.85}
+.share a:focus-visible{outline-color:#fff}
 .share svg{display:block;width:24px;height:24px}
 @media (max-width:380px){.share a{font-size:12px;padding:12px 2px 10px}}
 /* in the viewer the same four networks, marks only, under «Abrir en editor» */
@@ -829,11 +834,11 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'gallery.empty': '<strong>Todavía no hay versiones guardadas.</strong>Vestí la carcasa y tocá “Guardar en la galería” para inaugurarla.',
       'legal': 'Este es un proyecto independiente, un homenaje a este hermoso instrumento.<br>Minimoog y Model D son marcas de Moog Music Inc.<span class="made">Hecho con cariño ❤️ desde Buenos Aires, Argentina</span>',
       'contact': '¿Ideas, comentarios o ganas de charlar?',
-      'save.title': 'Compartí tu Minimoog', 'save.lede': 'Guardá tu diseño del Minimoog y compartilo con otros amantes de este maravilloso instrumento.',
+      'save.title': 'Compartí tu versión', 'save.lede': 'Guardá tu diseño en la galería y compartilo con otros amantes de este maravilloso instrumento',
       'save.about': 'Sobre vos', 'save.name': 'Nombre o apodo', 'save.namePh': 'Cómo querés aparecer',
       'opt': '· opcional', 'save.originPh': 'Buenos Aires', 'save.country': 'País', 'save.city': 'Ciudad', 'save.x': 'Cuenta de X',
       'save.xPh': 'usuario', 'save.btn': 'Guardar en la galería',
-      'done.title': '¡Listo!', 'done.text': 'Cualquiera la puede abrir y usar de base para la suya.',
+      'done.title': '¡Listo!', 'done.text': 'Mostrale a tus amigos tu versión de este increíble instrumento.',
       'v.prev': 'Versión anterior', 'v.next': 'Versión siguiente', 'close': 'Cerrar', 'v.from': 'Desde', 'v.x': 'En X',
       'v.open': 'Abrir en editor', 'v.pos': '{i} de {n}',
       'shot.loading': 'El visor 3D todavía está cargando…', 'shot.fail': 'No se pudo generar la vista previa.',
@@ -910,11 +915,11 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'gallery.empty': '<strong>No saved versions yet.</strong>Dress up the case and tap “Save to gallery” to be the first.',
       'legal': 'This is an independent project, a tribute to this beautiful instrument.<br>Minimoog and Model D are trademarks of Moog Music Inc.<span class="made">Made with love ❤️ from Buenos Aires, Argentina</span>',
       'contact': 'Ideas, feedback, or just want to chat?',
-      'save.title': 'Share your Minimoog', 'save.lede': 'Save your Minimoog design and share it with other lovers of this wonderful instrument.',
+      'save.title': 'Share your version', 'save.lede': 'Save your design to the gallery and share it with other lovers of this wonderful instrument',
       'save.about': 'About you', 'save.name': 'Name or nickname', 'save.namePh': 'How you want to appear',
       'opt': '· optional', 'save.originPh': 'London', 'save.country': 'Country', 'save.city': 'City', 'save.x': 'X account',
       'save.xPh': 'username', 'save.btn': 'Save to gallery',
-      'done.title': 'Done!', 'done.text': 'Anyone can open it and use it as a starting point for their own.',
+      'done.title': 'Done!', 'done.text': 'Show your friends your version of this amazing instrument.',
       'v.prev': 'Previous version', 'v.next': 'Next version', 'close': 'Close', 'v.from': 'From', 'v.x': 'On X',
       'v.open': 'Open in editor', 'v.pos': '{i} of {n}',
       'shot.loading': 'The 3D viewer is still loading…', 'shot.fail': 'Couldn’t generate the preview.',
@@ -991,11 +996,11 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'gallery.empty': '<strong>Ainda não há versões salvas.</strong>Vista a carcaça e toque em “Salvar na galeria” para inaugurá-la.',
       'legal': 'Este é um projeto independente, uma homenagem a este belo instrumento.<br>Minimoog e Model D são marcas da Moog Music Inc.<span class="made">Feito com carinho ❤️ em Buenos Aires, Argentina</span>',
       'contact': 'Ideias, comentários ou vontade de bater um papo?',
-      'save.title': 'Compartilhe seu Minimoog', 'save.lede': 'Salve o design do seu Minimoog e compartilhe com outros apaixonados por este instrumento maravilhoso.',
+      'save.title': 'Compartilhe sua versão', 'save.lede': 'Salve seu design na galeria e compartilhe com outros apaixonados por este instrumento maravilhoso',
       'save.about': 'Sobre você', 'save.name': 'Nome ou apelido', 'save.namePh': 'Como você quer aparecer',
       'opt': '· opcional', 'save.originPh': 'São Paulo', 'save.country': 'País', 'save.city': 'Cidade', 'save.x': 'Conta no X',
       'save.xPh': 'usuário', 'save.btn': 'Salvar na galeria',
-      'done.title': 'Pronto!', 'done.text': 'Qualquer pessoa pode abrir e usar como base para a sua.',
+      'done.title': 'Pronto!', 'done.text': 'Mostre aos seus amigos a sua versão deste instrumento incrível.',
       'v.prev': 'Versão anterior', 'v.next': 'Próxima versão', 'close': 'Fechar', 'v.from': 'De', 'v.x': 'No X',
       'v.open': 'Abrir no editor', 'v.pos': '{i} de {n}',
       'shot.loading': 'O visualizador 3D ainda está carregando…', 'shot.fail': 'Não foi possível gerar a prévia.',
@@ -1072,11 +1077,11 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'gallery.empty': '<strong>Сохранённых версий пока нет.</strong>Оформите корпус и нажмите «Сохранить в галерею», чтобы стать первым.',
       'legal': 'Это независимый проект — дань уважения этому прекрасному инструменту.<br>Minimoog и Model D — товарные знаки Moog Music Inc.<span class="made">Сделано с любовью ❤️ в Буэнос-Айресе, Аргентина</span>',
       'contact': 'Есть идеи, отзывы или просто хочется поболтать?',
-      'save.title': 'Поделитесь своим Minimoog', 'save.lede': 'Сохраните свой дизайн Minimoog и поделитесь им с другими поклонниками этого чудесного инструмента.',
+      'save.title': 'Поделитесь своей версией', 'save.lede': 'Сохраните свой дизайн в галерее и поделитесь им с другими поклонниками этого чудесного инструмента',
       'save.about': 'О вас', 'save.name': 'Имя или ник', 'save.namePh': 'Как вас подписать',
       'opt': '· необязательно', 'save.originPh': 'Москва', 'save.country': 'Страна', 'save.city': 'Город', 'save.x': 'Аккаунт в X',
       'save.xPh': 'имя_пользователя', 'save.btn': 'Сохранить в галерею',
-      'done.title': 'Готово!', 'done.text': 'Любой может открыть её и взять за основу для своей.',
+      'done.title': 'Готово!', 'done.text': 'Покажите друзьям свою версию этого потрясающего инструмента.',
       'v.prev': 'Предыдущая версия', 'v.next': 'Следующая версия', 'close': 'Закрыть', 'v.from': 'Откуда', 'v.x': 'В X',
       'v.open': 'Открыть в редакторе', 'v.pos': '{i} из {n}',
       'shot.loading': '3D-просмотр ещё загружается…', 'shot.fail': 'Не удалось создать превью.',
@@ -1153,11 +1158,11 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'gallery.empty': '<strong>保存されたバージョンはまだありません。</strong>ケースをデザインして「ギャラリーに保存」をタップし、最初の1台を飾りましょう。',
       'legal': 'この美しい楽器に捧げる独立プロジェクトです。<br>MinimoogおよびModel DはMoog Music Inc.の商標です。<span class="made">アルゼンチン・ブエノスアイレスより、愛をこめて ❤️</span>',
       'contact': 'アイデアやご感想、おしゃべりも大歓迎です。',
-      'save.title': 'あなたのMinimoogをシェア', 'save.lede': 'Minimoogのデザインを保存して、この素晴らしい楽器を愛する人たちとシェアしましょう。',
+      'save.title': 'あなたのバージョンをシェア', 'save.lede': 'デザインをギャラリーに保存して、この素晴らしい楽器を愛する人たちとシェアしましょう',
       'save.about': 'あなたについて', 'save.name': '名前またはニックネーム', 'save.namePh': '表示される名前',
       'opt': '· 任意', 'save.originPh': '東京', 'save.country': '国・地域', 'save.city': '都市', 'save.x': 'Xアカウント',
       'save.xPh': 'ユーザー名', 'save.btn': 'ギャラリーに保存',
-      'done.title': '完了！', 'done.text': '誰でも開いて、自分の1台のベースにできます。',
+      'done.title': '完了！', 'done.text': 'この素晴らしい楽器のあなたのバージョンを友だちに見せよう。',
       'v.prev': '前のバージョン', 'v.next': '次のバージョン', 'close': '閉じる', 'v.from': '出身', 'v.x': 'X',
       'v.open': 'エディターで開く', 'v.pos': '{i} / {n}',
       'shot.loading': '3Dビューアーを読み込み中…', 'shot.fail': 'プレビューを生成できませんでした。',
@@ -1234,11 +1239,11 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'gallery.empty': '<strong>Noch keine gespeicherten Versionen.</strong>Gestalte das Gehäuse und tippe auf „In der Galerie speichern“, um die erste Version zu zeigen.',
       'legal': 'Dies ist ein unabhängiges Projekt, eine Hommage an dieses wunderschöne Instrument.<br>Minimoog und Model D sind Marken der Moog Music Inc.<span class="made">Mit Liebe ❤️ gemacht in Buenos Aires, Argentinien</span>',
       'contact': 'Ideen, Feedback oder einfach Lust zu plaudern?',
-      'save.title': 'Teile deinen Minimoog', 'save.lede': 'Speichere dein Minimoog-Design und teile es mit anderen Fans dieses wunderbaren Instruments.',
+      'save.title': 'Teile deine Version', 'save.lede': 'Speichere dein Design in der Galerie und teile es mit anderen Fans dieses wunderbaren Instruments',
       'save.about': 'Über dich', 'save.name': 'Name oder Spitzname', 'save.namePh': 'Wie du erscheinen möchtest',
       'opt': '· optional', 'save.originPh': 'Berlin', 'save.country': 'Land', 'save.city': 'Stadt', 'save.x': 'X-Konto',
       'save.xPh': 'benutzername', 'save.btn': 'In der Galerie speichern',
-      'done.title': 'Fertig!', 'done.text': 'Alle können sie öffnen und als Basis für ihre eigene nutzen.',
+      'done.title': 'Fertig!', 'done.text': 'Zeig deinen Freunden deine Version dieses großartigen Instruments.',
       'v.prev': 'Vorherige Version', 'v.next': 'Nächste Version', 'close': 'Schließen', 'v.from': 'Aus', 'v.x': 'Auf X',
       'v.open': 'Im Editor öffnen', 'v.pos': '{i} von {n}',
       'shot.loading': 'Die 3D-Ansicht lädt noch…', 'shot.fail': 'Die Vorschau konnte nicht erstellt werden.',
@@ -1315,11 +1320,11 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'gallery.empty': '<strong>Aucune version enregistrée pour l’instant.</strong>Habille la caisse et touche « Enregistrer dans la galerie » pour ouvrir le bal.',
       'legal': 'Ceci est un projet indépendant, un hommage à ce magnifique instrument.<br>Minimoog et Model D sont des marques de Moog Music Inc.<span class="made">Fait avec amour ❤️ depuis Buenos Aires, Argentine</span>',
       'contact': 'Des idées, des remarques ou envie d’échanger ?',
-      'save.title': 'Partage ton Minimoog', 'save.lede': 'Enregistre ton design de Minimoog et partage-le avec d’autres passionnés de ce merveilleux instrument.',
+      'save.title': 'Partage ta version', 'save.lede': 'Enregistre ton design dans la galerie et partage-le avec d’autres passionnés de ce merveilleux instrument',
       'save.about': 'À propos de toi', 'save.name': 'Nom ou pseudo', 'save.namePh': 'Comment tu veux apparaître',
       'opt': '· facultatif', 'save.originPh': 'Paris', 'save.country': 'Pays', 'save.city': 'Ville', 'save.x': 'Compte X',
       'save.xPh': 'utilisateur', 'save.btn': 'Enregistrer dans la galerie',
-      'done.title': 'C’est fait !', 'done.text': 'Tout le monde peut l’ouvrir et s’en servir de base pour la sienne.',
+      'done.title': 'C’est fait !', 'done.text': 'Montre à tes amis ta version de cet instrument incroyable.',
       'v.prev': 'Version précédente', 'v.next': 'Version suivante', 'close': 'Fermer', 'v.from': 'Depuis', 'v.x': 'Sur X',
       'v.open': 'Ouvrir dans l’éditeur', 'v.pos': '{i} sur {n}',
       'shot.loading': 'La vue 3D est encore en chargement…', 'shot.fail': 'Impossible de générer l’aperçu.',
@@ -1396,11 +1401,11 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'gallery.empty': '<strong>Ancora nessuna versione salvata.</strong>Vesti la cassa e tocca “Salva nella galleria” per inaugurarla.',
       'legal': 'Questo è un progetto indipendente, un omaggio a questo splendido strumento.<br>Minimoog e Model D sono marchi di Moog Music Inc.<span class="made">Fatto con amore ❤️ da Buenos Aires, Argentina</span>',
       'contact': 'Idee, commenti o voglia di fare due chiacchiere?',
-      'save.title': 'Condividi il tuo Minimoog', 'save.lede': 'Salva il design del tuo Minimoog e condividilo con altri appassionati di questo meraviglioso strumento.',
+      'save.title': 'Condividi la tua versione', 'save.lede': 'Salva il tuo design nella galleria e condividilo con altri appassionati di questo meraviglioso strumento',
       'save.about': 'Su di te', 'save.name': 'Nome o soprannome', 'save.namePh': 'Come vuoi apparire',
       'opt': '· facoltativo', 'save.originPh': 'Milano', 'save.country': 'Paese', 'save.city': 'Città', 'save.x': 'Account X',
       'save.xPh': 'utente', 'save.btn': 'Salva nella galleria',
-      'done.title': 'Fatto!', 'done.text': 'Chiunque può aprirla e usarla come base per la propria.',
+      'done.title': 'Fatto!', 'done.text': 'Mostra ai tuoi amici la tua versione di questo strumento incredibile.',
       'v.prev': 'Versione precedente', 'v.next': 'Versione successiva', 'close': 'Chiudi', 'v.from': 'Da', 'v.x': 'Su X',
       'v.open': 'Apri nell’editor', 'v.pos': '{i} di {n}',
       'shot.loading': 'La vista 3D si sta ancora caricando…', 'shot.fail': 'Impossibile generare l’anteprima.',
@@ -1477,11 +1482,11 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'gallery.empty': '<strong>还没有保存的版本。</strong>设计好外壳，点击「保存到画廊」，成为第一个。',
       'legal': '这是一个独立项目，致敬这件美丽的乐器。<br>Minimoog 和 Model D 是 Moog Music Inc. 的商标。<span class="made">用心制作于阿根廷布宜诺斯艾利斯 ❤️</span>',
       'contact': '有想法、建议，或者只是想聊聊？',
-      'save.title': '分享你的 Minimoog', 'save.lede': '保存你的 Minimoog 设计，与其他热爱这台美妙乐器的人分享。',
+      'save.title': '分享你的版本', 'save.lede': '把你的设计保存到画廊，与其他热爱这台美妙乐器的人分享',
       'save.about': '关于你', 'save.name': '名字或昵称', 'save.namePh': '你想显示的名字',
       'opt': '· 可选', 'save.originPh': '上海', 'save.country': '国家/地区', 'save.city': '城市', 'save.x': 'X 账号',
       'save.xPh': '用户名', 'save.btn': '保存到画廊',
-      'done.title': '完成！', 'done.text': '任何人都可以打开它，并以它为基础制作自己的版本。',
+      'done.title': '完成！', 'done.text': '把你的这台神奇乐器版本展示给朋友们吧。',
       'v.prev': '上一个版本', 'v.next': '下一个版本', 'close': '关闭', 'v.from': '来自', 'v.x': 'X',
       'v.open': '在编辑器中打开', 'v.pos': '{i} / {n}',
       'shot.loading': '3D 视图仍在加载…', 'shot.fail': '无法生成预览。',
@@ -1558,11 +1563,11 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
       'gallery.empty': '<strong>لا توجد نسخ محفوظة بعد.</strong>صمّم الهيكل واضغط «حفظ في المعرض» لتكون أول من يفتتحه.',
       'legal': 'هذا مشروع مستقل، تحية لهذه الآلة الجميلة.<br>Minimoog وModel D علامتان تجاريتان لشركة Moog Music Inc.<span class="made">صُنع بحب ❤️ في بوينس آيرس، الأرجنتين</span>',
       'contact': 'أفكار أو تعليقات أو رغبة في الدردشة؟',
-      'save.title': 'شارك نسختك من Minimoog', 'save.lede': 'احفظ تصميمك لـ Minimoog وشاركه مع عشاق آخرين لهذه الآلة الرائعة.',
+      'save.title': 'شارك نسختك', 'save.lede': 'احفظ تصميمك في المعرض وشاركه مع عشاق آخرين لهذه الآلة الرائعة',
       'save.about': 'عنك', 'save.name': 'الاسم أو اللقب', 'save.namePh': 'كيف تريد أن يظهر اسمك',
       'opt': '· اختياري', 'save.originPh': 'القاهرة', 'save.country': 'البلد', 'save.city': 'المدينة', 'save.x': 'حساب X',
       'save.xPh': 'اسم المستخدم', 'save.btn': 'حفظ في المعرض',
-      'done.title': 'تم!', 'done.text': 'يمكن لأي شخص فتحها واستخدامها أساسًا لنسخته.',
+      'done.title': 'تم!', 'done.text': 'أرِ أصدقاءك نسختك من هذه الآلة المذهلة.',
       'v.prev': 'النسخة السابقة', 'v.next': 'النسخة التالية', 'close': 'إغلاق', 'v.from': 'من', 'v.x': 'على X',
       'v.open': 'فتح في المحرر', 'v.pos': '{i} من {n}',
       'shot.loading': 'العارض ثلاثي الأبعاد ما زال قيد التحميل…', 'shot.fail': 'تعذّر إنشاء المعاينة.',
@@ -1691,13 +1696,14 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
     'random': 'Sorpréndeme',
     'zone.all.d': 'Laterales, frente, cuerpo, listón, moldura y caja del panel a la vez. Después puedes retocar cada pieza.',
     'gallery.empty': '<strong>Todavía no hay versiones guardadas.</strong>Personaliza la carcasa y toca “Guardar en la galería” para inaugurarla.',
-    'save.title': 'Comparte tu Minimoog', 'save.lede': 'Guarda tu diseño del Minimoog y compártelo con otros amantes de este maravilloso instrumento.',
+    'save.title': 'Comparte tu versión', 'save.lede': 'Guarda tu diseño en la galería y compártelo con otros amantes de este maravilloso instrumento',
     'save.about': 'Sobre ti', 'save.namePh': 'Cómo quieres aparecer',
     'err.viewer': 'No se pudo cargar el visor 3D. Revisa tu conexión y recarga la página.',
     'err.model': 'No se pudo cargar el modelo 3D. Recarga la página.',
     'opened': 'Abriste la versión de {a}. Cámbiale lo que quieras y guárdala como tuya.',
     'save.needName': 'Cuéntanos cómo quieres aparecer: tu nombre o apodo.',
     'save.wait3d': 'Espera a que termine de cargar el visor 3D.',
+    'done.text': 'Muéstrale a tus amigos tu versión de este increíble instrumento.',
     'share.text': 'Creé mi propia versión del Minimoog. Haz la tuya:', 'share.textOf': 'Mira la versión del Minimoog de {a}. Haz la tuya:',
     'share.copied': 'Texto copiado: pégalo en Instagram.',
     'save.readonly': 'Tu acceso a esta página es de solo lectura, así que no puedes guardar.',
@@ -1775,8 +1781,8 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
     apply(); window.dispatchEvent(new Event('langchange'));
   }
   /* Flags, drawn as small inline SVGs so they look the same everywhere (Windows shows flag emoji as two letters).
-     Each one is the country whose variant the text is written in: rioplatense Spanish, US English, Brazilian
-     Portuguese, Simplified Chinese. */
+     Each one is the country whose variant the text is written in (US English, Brazilian Portuguese, Simplified
+     Chinese); Spanish wears Spain's and Arabic Saudi Arabia's, as the user chose. */
   const star = (cx, cy, r) => Array.from({length: 10}, (_, i) => {
     const a = -Math.PI/2 + i*Math.PI/5, rr = i % 2 ? r*.382 : r;
     return (cx + Math.cos(a)*rr).toFixed(2) + ',' + (cy + Math.sin(a)*rr).toFixed(2);
@@ -1785,7 +1791,7 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
     ? `<rect x="${i*10}" width="10.02" height="20" fill="${c}"/>`
     : `<rect y="${(i*20/3).toFixed(3)}" width="30" height="6.7" fill="${c}"/>`).join('');
   const FLAG = {
-    es: bands(['#74ACDF','#fff','#74ACDF']) + '<circle cx="15" cy="10" r="2.2" fill="#F6B40E"/>',
+    es: '<rect width="30" height="20" fill="#AA151B"/><rect y="5" width="30" height="10" fill="#F1BF00"/><rect x="7.2" y="7.6" width="2.6" height="4.4" rx=".7" fill="#AA151B"/>',
     en: '<rect width="30" height="20" fill="#fff"/>' +
       Array.from({length: 7}, (_, i) => `<rect y="${(i*40/13).toFixed(3)}" width="30" height="${(20/13).toFixed(3)}" fill="#B22234"/>`).join('') +
       '<rect width="13" height="10.77" fill="#3C3B6E"/>',
@@ -1797,8 +1803,10 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
     ja: '<rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#BC002D"/>',
     zh: '<rect width="30" height="20" fill="#EE1C25"/>' +
       [[5, 5, 3], [10, 2, 1], [12, 4, 1], [12, 7, 1], [10, 9, 1]].map(([x, y, r]) => `<polygon points="${star(x, y, r)}" fill="#FFDE00"/>`).join(''),
-    // Arabic has no single country: Egypt, the most populous Arabic-speaking one
-    ar: bands(['#CE1126','#fff','#000']) + '<circle cx="15" cy="10" r="2" fill="#C09300"/>'
+    // Saudi Arabia: the creed as a white scrawl over the sword, its hilt toward the fly
+    ar: '<rect width="30" height="20" fill="#006C35"/>' +
+      '<path d="M8.2 8.6c.9-1.7 1.5 1.3 2.5 0s1.5 1.4 2.4 0 1.5 1.4 2.4 0 1.5 1.4 2.4 0 1.5 1.4 2.4 0 1.1.8 1.5-.2" fill="none" stroke="#fff" stroke-width=".85" stroke-linecap="round"/>' +
+      '<path d="M8.6 13.3h11.6M20.4 12.3v2M20.6 13.3h2" fill="none" stroke="#fff" stroke-width=".85" stroke-linecap="round"/>'
   };
   const flag = l => `<svg class="flag" viewBox="0 0 30 20" width="21" height="14" aria-hidden="true">${FLAG[l] || ''}</svg>`;
   window.I18N = {t, apply, set, flag, fitLine, langs: LANGS, names: NAMES, get lang(){ return lang; }, get locale(){ return LOCALE[lang]; }};
@@ -2329,8 +2337,8 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
 <div class="save-pop" id="savePop" popover>
   <button type="button" class="pop-close" popovertarget="savePop" popovertargetaction="hide" aria-label="Cerrar" data-i18n-attr="aria-label:close">×</button>
   <div id="saveForm">
-    <h3 data-i18n="save.title">Compartí tu Minimoog</h3>
-    <p class="lede" data-i18n="save.lede">Guardá tu diseño del Minimoog y compartilo con otros amantes de este maravilloso instrumento.</p>
+    <h3 data-i18n="save.title">Compartí tu versión</h3>
+    <p class="lede" data-i18n="save.lede">Guardá tu diseño en la galería y compartilo con otros amantes de este maravilloso instrumento</p>
     <div class="shot" id="shotPreview">Preparando la imagen…</div>
     <div class="shot-cap" id="shotCap" aria-hidden="true"></div>
     <p class="form-sec" data-i18n="save.about">Sobre vos</p>
@@ -2354,13 +2362,13 @@ html[data-tipo="d"] .intro-sub{font-family:"Space Grotesk",var(--sans);font-styl
         <div class="combo"><input id="buildOrigin" maxlength="40" placeholder="Buenos Aires" data-i18n-attr="placeholder:save.originPh" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cityList"><ul class="city-list" id="cityList" role="listbox" hidden></ul></div>
       </div>
     </div>
+    <p class="status" id="popStatus" role="status"></p>
     <button class="btn primary" id="saveBtn" type="button" disabled data-i18n="save.btn">Guardar en la galería</button>
-    <p class="status" id="popStatus" role="status" style="margin-top:12px"></p>
   </div>
   <div class="save-done" id="saveDone" hidden>
     <div class="shot" id="doneShot"></div>
     <h3 id="doneTitle" data-i18n="save.okTitle">¡Ya compartiste tu versión en la galería!</h3>
-    <p data-i18n="done.text">Cualquiera la puede abrir y usar de base para la suya.</p>
+    <p data-i18n="done.text">Mostrale a tus amigos tu versión de este increíble instrumento.</p>
     <div class="share" id="share">
       <a data-net="x" href="#" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.75 3h3.07l-6.7 7.66L22 21h-6.17l-4.83-6.32L5.47 21H2.4l7.17-8.2L2 3h6.33l4.37 5.78L17.75 3zm-1.08 16.2h1.7L7.4 4.73H5.58L16.67 19.2z"/></svg><span>X</span></a>
       <a data-net="ig" href="#" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none"/></svg><span>Instagram</span></a>
@@ -7818,7 +7826,13 @@ if (fx.x > 0.0){
   let powerPart = null, poweredUp = false, landedAt = 0, lampLvl = 0, lampTo = 0, lampGain = 1;
   // browsers keep sound locked until the first touch or key, so the instrument waits for it to switch on audibly
   let touched = !!(navigator.userActivation && navigator.userActivation.hasBeenActive);
-  ['pointerdown', 'keydown'].forEach(t => addEventListener(t, () => { touched = true; }, {capture: true, once: true}));
+  // only a touch on the instrument itself, or a key played outside the forms, counts: pressing Guardar or a panel of the
+  // bar must not set off the power-on sound
+  ['pointerdown', 'keydown'].forEach(t => addEventListener(t, e => {
+    if (touched) return;
+    const el = e.target;
+    if (e.type === 'pointerdown' ? el === renderer.domElement : !(el && el.closest && el.closest('input,textarea,select,[popover]'))) touched = true;
+  }, {capture: true}));
   let voice = null;
   const ensureVoice = () => voice || (voice = createSynth(ctl));
   const touchSound = () => { if (voice) voice.refresh(); };
@@ -9685,7 +9699,7 @@ function renderViewer(reload = true){
   const xa = $('#vX'); xa.textContent = d.x ? '@' + d.x : ''; if (d.x) xa.href = 'https://x.com/' + encodeURIComponent(d.x); else xa.removeAttribute('href');
   viewer.querySelector('[data-step="-1"]').disabled = vIndex === 0;
   viewer.querySelector('[data-step="1"]').disabled = vIndex >= docs.length - 1;
-  if (changed) shareFor($('#vShare'), d.id, !!uid && d.uid === uid, bigCache.get(d.id) || d.thumb, who(d));
+  if (changed) shareFor($('#vShare'), d.id, !!uid && d.uid === uid, bigCache.get(d.id) || d.thumb, credOf(d));
   if (!reload && !changed) return;
   // the thumbnail shows at once, softened; the large picture replaces it when it arrives
   vImg.alt = t('by', {a: who(d)});
@@ -9693,7 +9707,7 @@ function renderViewer(reload = true){
   vImg.src = cached || d.thumb || ''; vImg.classList.toggle('soft', !cached && !!d.thumb);
   if (!bigCache.has(d.id) && galleryDb) bigShot(d).then(url => {
     if (vId !== d.id) return;
-    if (url){ vImg.src = url; shareFor($('#vShare'), d.id, !!uid && d.uid === uid, url, who(d)); }
+    if (url){ vImg.src = url; shareFor($('#vShare'), d.id, !!uid && d.uid === uid, url, credOf(d)); }
     vImg.classList.remove('soft');
   });
   // warm up the neighbours so the arrows feel instant
@@ -9731,7 +9745,9 @@ els.save.addEventListener('click', async () => {
   if (x === null){ $('#xField').classList.add('bad'); setStatus(t('save.badX'), 'err'); els.xh.focus(); return; }
   if (!view3d){ setStatus(t('save.wait3d'), 'err'); return; }
   els.xh.value = x;
-  saving = true; els.save.disabled = true; setStatus(t('save.saving'));
+  saving = true; els.save.disabled = true;
+  const ps = $('#popStatus'); ps.textContent = ''; ps.className = 'status';   // "saving…" shows inside the button
+  els.save.classList.add('busy'); els.save.textContent = t('save.saving');
   let big = null, thumb = null;
   try {
     const cv = shotCanvas(SHOT.w, SHOT.h);
@@ -9750,7 +9766,7 @@ els.save.addEventListener('click', async () => {
     setText($('#doneTitle'), 'save.okTitle');
     const img = new Image(); img.alt = ''; img.src = big || thumb || ''; img.style.cssText = 'display:block;width:100%;height:100%;object-fit:cover';
     $('#doneShot').replaceChildren(...(big || thumb ? [img] : []));
-    shareFor($('#share'), r.id, true, big || thumb);
+    shareFor($('#share'), r.id, true, big || thumb, {author: author.slice(0,40), cc, place: placeOf(origin.slice(0,40), cc)});
     $('#saveForm').hidden = true; $('#saveDone').hidden = false; $('#share a').focus();
   } catch (e){
     freshId = prevFresh;
@@ -9759,28 +9775,87 @@ els.save.addEventListener('click', async () => {
     else if (code === 'quota_exceeded') setStatus(t('save.full'), 'err');
     else if (code === 'too_many') setStatus(t('save.tooMany'), 'err');
     else setStatus(t('save.fail'), 'err');
-  } finally { saving = false; els.save.disabled = canWrite === false; }
+  } finally { saving = false; els.save.disabled = canWrite === false; els.save.classList.remove('busy'); els.save.textContent = t('save.btn'); }
 });
 // the new card wears a ring for a few seconds when you go see it
 function clearFresh(){ freshId = null; document.querySelectorAll('.card.fresh').forEach(c => c.classList.remove('fresh')); }
-// sharing one version: the link opens the page on that version (LINK_V). X, WhatsApp and Telegram take a post with the
-// text and the link. Instagram has no such link: where the browser can hand files to other apps (phones) it gets the
-// picture itself; elsewhere the text is copied and Instagram opens, to paste it there. The same four networks show
-// after saving (#share) and in the viewer (#vShare, marks only)
+// sharing one version: the link opens the page on that version (LINK_V). Each network gets its own picture of it (below)
+// with the text and the link; where a network cannot take the picture it takes the text and the link alone, and
+// Instagram, which takes no text, gets it copied to paste. The same four networks show after saving (#share) and in the
+// viewer (#vShare, marks only)
 const SHARE_URL = window.claude ? 'https://claude.ai/artifact/SY91mVNvpuRg92aNwe9L2i' : location.origin + location.pathname;
 const shareLink = id => SHARE_URL + '?v=' + encodeURIComponent(id);
-const shareState = new WeakMap();   // .share box -> {id, mine, author, file}
+const shareState = new WeakMap();   // .share box -> {id, mine, author, cred, files}
 $('#vShare').innerHTML = $('#share').innerHTML;
-// the picture as a file, ready before the tap (sharing a file has to happen right in the tap)
-const fileOf = async src => {
+// the city and the country's name (unless the city as typed already says it)
+const placeOf = (origin, cc) => { const cn = countryName(cc); return origin && cn && !origin.toLowerCase().includes(cn.toLowerCase()) ? origin + ', ' + cn : origin || cn; };
+const credOf = d => ({author: who(d), cc: d.cc, place: placeOf(d.origin, d.cc)});
+// One picture per network, all made from the gallery photo and signed with who made it and where from: WhatsApp and
+// Telegram the photo as it is, X cut to 16:9, Instagram 4:5 for the feed with the photo across the middle, the frame
+// carried on in the photo's own colors and the name below. They are ready before the tap (sharing a file has to
+// happen right in the tap); if the photo cannot be drawn (another site's picture), every network takes it unsigned.
+const SH_FONT = '"Inter",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif,"Noto Color Emoji"';
+const loadPic = src => new Promise((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const blobOf = cv => new Promise(ok => cv.toBlob(ok, 'image/jpeg', .9));
+const asFile = (b, tag) => b ? new File([b], `iconic-synth-${tag}.jpg`, {type: 'image/jpeg'}) : null;
+const credLine = c => [c.cc ? flagOf(c.cc) : '', c.place].filter(Boolean).join('  ');
+// the average color of the photo's top and bottom edges, to carry the frame on
+function edgeColors(img){
+  const c = document.createElement('canvas'); c.width = 24; c.height = 16;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0, 24, 16);
+  const row = y => { const d = x.getImageData(0, y, 24, 1).data; const s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4){ s[0] += d[i]; s[1] += d[i+1]; s[2] += d[i+2]; } return s.map(v => Math.round(v / 24)); };
+  return [row(0), row(15)];
+}
+const rgbaOf = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+// the signature over the photo: a dark rounded label in the bottom corner, the name and, under it, flag and place
+function signChip(x, W, H, c){
+  const s = Math.round(W * .019), pad = Math.round(s * .8), m = Math.round(W * .028), line = credLine(c), s2 = Math.round(s * .78);
+  x.font = `600 ${s}px ${SH_FONT}`; const nw = x.measureText(c.author).width;
+  x.font = `400 ${s2}px ${SH_FONT}`; const lw = line ? x.measureText(line).width : 0;
+  const w = Math.min(W - 2 * m, Math.max(nw, lw) + 2 * pad), h = 2 * pad + s + (line ? Math.round(s * .45) + s2 : 0), top = H - m - h;
+  x.fillStyle = 'rgba(12,12,14,.58)'; x.beginPath(); x.roundRect(m, top, w, h, Math.round(s * .7)); x.fill();
+  x.textBaseline = 'top'; x.textAlign = 'left';
+  x.fillStyle = '#fff'; x.font = `600 ${s}px ${SH_FONT}`; x.fillText(c.author, m + pad, top + pad, w - 2 * pad);
+  if (line){ x.fillStyle = 'rgba(255,255,255,.78)'; x.font = `400 ${s2}px ${SH_FONT}`; x.fillText(line, m + pad, top + pad + s + Math.round(s * .45), w - 2 * pad); }
+}
+function sharePics(img, c){
+  const iw = img.naturalWidth, ih = img.naturalHeight, out = {};
+  // WhatsApp, Telegram: as it is (a thumbnail grows to a readable size)
+  const k = Math.max(1, 1280 / iw), a = document.createElement('canvas'); a.width = Math.round(iw * k); a.height = Math.round(ih * k);
+  let x = a.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, a.width, a.height); signChip(x, a.width, a.height, c); out.wa = a;
+  // X: 16:9, the photo's middle band
+  const b = document.createElement('canvas'); b.width = 1600; b.height = 900; x = b.getContext('2d'); x.imageSmoothingQuality = 'high';
+  const sh = Math.min(ih, iw * 9 / 16), sw = sh * 16 / 9; x.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, 1600, 900); signChip(x, 1600, 900, c); out.x = b;
+  // Instagram: 4:5, the photo across, the frame in its edge colors with soft seams, the name centered below
+  const g = document.createElement('canvas'), W = 1080, H = 1350; g.width = W; g.height = H; x = g.getContext('2d'); x.imageSmoothingQuality = 'high';
+  const [top, bot] = edgeColors(img), ph = Math.round(W * ih / iw), py = Math.round((H - ph) / 2 - H * .05), f = Math.round(ph * .12);
+  x.fillStyle = rgbaOf(top); x.fillRect(0, 0, W, py + ph / 2); x.fillStyle = rgbaOf(bot); x.fillRect(0, py + ph / 2, W, H);
+  x.drawImage(img, 0, py, W, ph);
+  let gr = x.createLinearGradient(0, py, 0, py + f); gr.addColorStop(0, rgbaOf(top)); gr.addColorStop(1, rgbaOf(top, 0)); x.fillStyle = gr; x.fillRect(0, py, W, f);
+  gr = x.createLinearGradient(0, py + ph, 0, py + ph - f); gr.addColorStop(0, rgbaOf(bot)); gr.addColorStop(1, rgbaOf(bot, 0)); x.fillStyle = gr; x.fillRect(0, py + ph - f, W, f);
+  const light = (.299 * bot[0] + .587 * bot[1] + .114 * bot[2]) / 255 > .55, ink = light ? [24, 24, 26] : [255, 255, 255];
+  const line = credLine(c), ty = py + ph + Math.round((H - py - ph) * .3);
+  x.textAlign = 'center'; x.textBaseline = 'top';
+  x.fillStyle = rgbaOf(ink); x.font = `600 52px ${SH_FONT}`; x.fillText(c.author, W / 2, ty, W - 120);
+  if (line){ x.fillStyle = rgbaOf(ink, .7); x.font = `400 34px ${SH_FONT}`; x.fillText(line, W / 2, ty + 72, W - 120); }
+  out.ig = g;
+  return out;
+}
+async function shareFiles(src, c){
   if (!src) return null;
-  try { const b = await (await fetch(src)).blob(); return new File([b], 'iconic-synth.jpg', {type: 'image/jpeg'}); } catch { return null; }
-};
+  try {
+    const img = await loadPic(src); await document.fonts.ready;
+    const cv = sharePics(img, c), [wa, x, ig] = await Promise.all([blobOf(cv.wa), blobOf(cv.x), blobOf(cv.ig)]);
+    const f = {wa: asFile(wa, 'whatsapp'), x: asFile(x, 'x'), ig: asFile(ig, 'instagram')}; f.tg = f.wa;
+    if (f.wa && f.x && f.ig) return f;
+  } catch {}
+  try { const b = await (await fetch(src)).blob(), one = new File([b], 'iconic-synth.jpg', {type: 'image/jpeg'}); return {wa: one, tg: one, x: one, ig: one}; } catch { return null; }
+}
 function shareText(st){ return st.mine ? t('share.text') : t('share.textOf', {a: st.author}); }
-function shareFor(box, id, mine, pic, author){
-  const st = {id, mine, author: author || '', file: null};
+function shareFor(box, id, mine, pic, cred){
+  const st = {id, mine, author: cred.author || '', files: null};
   shareState.set(box, st);
-  fileOf(pic).then(f => { if (shareState.get(box) === st) st.file = f; });
+  shareFiles(pic, cred).then(f => { if (shareState.get(box) === st) st.files = f; });
   fillShare(box);
 }
 function fillShare(box){
@@ -9790,13 +9865,25 @@ function fillShare(box){
     wa: `https://wa.me/?text=${encodeURIComponent(text + ' ' + link)}`, tg: `https://t.me/share/url?url=${u}&text=${tx}`};
   box.querySelectorAll('a[data-net]').forEach(a => { a.href = href[a.dataset.net]; const n = t('share.on', {n: a.textContent.trim()}); a.setAttribute('aria-label', n); a.title = n; });
 }
+// WhatsApp and Telegram, like Instagram, get the picture itself with the text and the link as its caption wherever the
+// browser can hand files to other apps (the system sheet, with the app in it); where it cannot, or the page is not
+// allowed to, they keep their link with the text alone
+// X too on phones, where its app takes the picture; on a computer X keeps its post link (the system sheet has no X)
+const FILE_NETS = new Set(['ig', 'wa', 'tg', ...(matchMedia('(pointer:coarse)').matches ? ['x'] : [])]);
+const shareAllowed = !document.featurePolicy || document.featurePolicy.allowsFeature('web-share');
+const copyShare = text => navigator.clipboard && navigator.clipboard.writeText(text).then(() => setStatus(t('share.copied'), 'ok'), () => {});
 document.querySelectorAll('.share').forEach(box => box.addEventListener('click', e => {
   const a = e.target.closest('a[data-net]'), st = shareState.get(box); if (!a || !st) return;
   fillShare(box);
-  if (a.dataset.net !== 'ig') return;
-  const text = shareText(st) + ' ' + shareLink(st.id), files = st.file ? [st.file] : [];
-  if (files.length && navigator.canShare && navigator.canShare({files})){ e.preventDefault(); navigator.share({files, text}).catch(() => {}); }
-  else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => setStatus(t('share.copied'), 'ok'), () => {});
+  const net = a.dataset.net; if (!FILE_NETS.has(net)) return;
+  const text = shareText(st) + ' ' + shareLink(st.id), files = st.files && st.files[net] ? [st.files[net]] : [];
+  if (shareAllowed && files.length && navigator.canShare && navigator.canShare({files, text})){
+    e.preventDefault();
+    navigator.share({files, text}).catch(err => {
+      if (err && err.name === 'AbortError') return;
+      if (net === 'ig') copyShare(text); else window.open(a.href, '_blank', 'noopener');
+    });
+  } else if (net === 'ig') copyShare(text);
 }));
 
 // one version as the gallery shows it, whichever database it came from; pics carries its pictures, already checked
