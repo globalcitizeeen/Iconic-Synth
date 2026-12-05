@@ -1,7 +1,9 @@
 # Sube la carpeta del proyecto al repo privado de GitHub, sin git.
 # Usa la herramienta gh (ya conectada a la cuenta) y la API de GitHub:
 # sube solo los archivos que cambiaron, borra del repo los que ya no están
-# en la carpeta y deja todo en un commit nuevo en la rama main.
+# en la carpeta y deja todo en un commit nuevo en la rama develop.
+# main es producción: los cambios pasan de develop a main con un pull request.
+# Para subir a otra rama: RAMA=otra ruby github/subir.rb "Qué cambió"
 #
 # Se corre desde la carpeta del proyecto:
 #   ruby github/subir.rb "Qué cambió"
@@ -13,7 +15,7 @@ require 'open3'
 require 'digest'
 require 'tempfile'
 
-REPO   = 'globalcitizeeen/Iconic-Synth'
+REPO   = 'globalcitizeeen/Iconic-Synths'
 GH     = [File.expand_path('~/.local/bin/gh'), 'gh'].find { |g| g == 'gh' || File.executable?(g) }
 
 Dir.chdir(File.expand_path('..', __dir__))
@@ -52,7 +54,8 @@ locales = Dir.glob('**/*', File::FNM_DOTMATCH).select { |f| File.file?(f) && !Fi
 blob_sha = ->(datos) { Digest::SHA1.hexdigest("blob #{datos.bytesize}\0".b + datos) }
 
 # Estado actual del repo (si está vacío, el primer archivo va por la API de contenidos)
-BRANCH = api("repos/#{REPO}")['default_branch']
+BRANCH = (ENV["RAMA"].to_s.strip.empty? ? "develop" : ENV["RAMA"].strip)
+abort "main es producción: subí a develop y pasá los cambios con un pull request." if BRANCH == "main" && ENV["FORZAR_MAIN"] != "1"
 ref = api("repos/#{REPO}/git/ref/heads/#{BRANCH}", permitir_error: true)
 if ref.nil?
   primero = locales.include?('.gitignore') ? '.gitignore' : locales.first

@@ -1,6 +1,6 @@
 # Publicar en Vercel
 
-El proyecto entero está en el repositorio privado de GitHub [globalcitizeeen/Iconic-Synth](https://github.com/globalcitizeeen/Iconic-Synth), y Vercel publica la carpeta `sitio/` de ese repositorio. Cada vez que se sube un cambio a GitHub, Vercel publica solo.
+El proyecto entero está en el repositorio público de GitHub [globalcitizeeen/Iconic-Synths](https://github.com/globalcitizeeen/Iconic-Synths), y Vercel publica la carpeta `sitio/` de ese repositorio. Los cambios se suben a la rama `develop`; Vercel publica producción desde `main`, cuando un pull request pasa develop a main.
 
 ## 1. Armar el sitio
 
@@ -27,7 +27,7 @@ Sube solo los archivos que cambiaron, borra del repositorio los que ya no están
 ## 3. Conectarlo a Vercel (una sola vez)
 
 1. En [vercel.com](https://vercel.com), cuenta con el plan **Hobby** (gratis), entrando con GitHub.
-2. **Add New → Project** e **Import** del repositorio **Iconic-Synth**. La primera vez pide permiso para ver tus repositorios de GitHub.
+2. **Add New → Project** e **Import** del repositorio **Iconic-Synths**. La primera vez pide permiso para ver tus repositorios de GitHub.
 3. **Framework Preset: Other**. En **Root Directory** tocá **Edit** y elegí **sitio**. Sin comando de build. **Deploy**.
 4. En un minuto queda publicado en `iconic-synth.vercel.app` (o parecido, si ese nombre ya está tomado).
 
