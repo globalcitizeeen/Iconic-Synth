@@ -7657,6 +7657,8 @@ if (fx.x > 0.0){
       o.material.envMapIntensity = .6;
     }
   });
+  // no badge on the name board: the black plate and its lettering come off, the wood stays plain
+  ['badge', 'name_plate'].forEach(n => { const o = gltf.scene.getObjectByName(n); if (o) o.removeFromParent(); });
 
   /* playable parts: the model merges all keys into one mesh, all knobs into another, and so on. Cut them back into
      one piece per key / knob / rocker / wheel, each inside a group whose origin is its real hinge or axis:
@@ -7883,8 +7885,9 @@ if (fx.x > 0.0){
 
   function setName(n){
     // silver lettering on the black badge of the name board
-    const c = nameCv.getContext('2d'), s = (String(n || '').trim().slice(0,32) || 'Model D').toLowerCase();
+    const c = nameCv.getContext('2d'), s = String(n || '').trim().slice(0,32).toLowerCase();
     c.clearRect(0,0,1024,439);
+    if (!s){ nameTex.needsUpdate = true; dirty = true; return; }   // no name: the badge stays plain black
     let size = 170;
     c.font = `700 ${size}px ${FONT}`;
     while (size > 40 && c.measureText(s).width > 900){ size -= 6; c.font = `700 ${size}px ${FONT}`; }
@@ -9609,7 +9612,7 @@ for (const foot of tips){
 
   ZONE_KEYS.forEach(z => applyZone(z));
   setTexture(cfg.texture);
-  setName('');   // the name board always reads "model d"
+  setName('');   // the name board's badge carries no lettering
   els.loading.hidden = true; els.viewTools.hidden = false;
   startIntro();
   // if the title is skipped before its time, start the flight right away
